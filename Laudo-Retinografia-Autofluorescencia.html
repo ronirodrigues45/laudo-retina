@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Laudo de Retinografia e Autofluorescência</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Mesmo sistema visual dos outros laudos: formulário por olho | laudo ao vivo. OD = tom quente, OE = azul. */
+:root{
+  --bg:#F2F4F5; --surface:#FFFFFF; --ink:#15202A; --muted:#5A6773; --line:#D8DEE3;
+  --od:#B0461F; --od-soft:#F6E3DA; --oe:#21608C; --oe-soft:#DCE8F1;
+  --warn:#C0262D;
+  --accent:var(--od); --accent-soft:var(--od-soft);
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --f-label:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1317; --surface:#161E25; --ink:#E3E9ED; --muted:#93A0AB; --line:#2A3540;
+  --od:#E5835A; --od-soft:#3A241B; --oe:#74AEDB; --oe-soft:#182B3A; --warn:#F0676C; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#0E1317; --surface:#161E25; --ink:#E3E9ED; --muted:#93A0AB; --line:#2A3540;
+  --od:#E5835A; --od-soft:#3A241B; --oe:#74AEDB; --oe-soft:#182B3A; --warn:#F0676C; color-scheme:dark }
+[data-eye="OE"]{ --accent:var(--oe); --accent-soft:var(--oe-soft) }
+
+*{box-sizing:border-box}
+/* Desliga o ajuste automático de fonte do iOS (ampliava o texto copiado para o Pages/Word) */
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-top:env(safe-area-inset-top,0px);padding-bottom:96px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+[hidden]{display:none!important}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto}
+header.top{padding-block:20px 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.01em;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:.85rem;margin:0}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:24px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.label{font-family:var(--f-label);font-weight:600;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+
+.tech{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.grow{flex:1 1 220px}
+.field input[type=text],.field input[type=date],.field textarea,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+.field input.num{width:96px;font-family:var(--f-mono)}
+.field textarea{resize:vertical;min-height:58px;width:100%}
+.check{display:flex;gap:6px;align-items:center;font-size:.9rem;cursor:pointer}
+.check input{accent-color:var(--accent);width:16px;height:16px}
+.hint{font-size:.8rem;color:var(--muted);margin:0}
+
+.eyebar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);margin-bottom:14px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:8px 16px;font-family:var(--f-label);font-weight:600;font-size:.95rem;letter-spacing:.04em;cursor:pointer;display:flex;gap:8px;align-items:center}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+.seg button[aria-pressed="true"][data-e="OD"]{background:var(--od);color:#fff}
+.seg button[aria-pressed="true"][data-e="OE"]{background:var(--oe);color:#fff}
+.seg.small button{padding:6px 12px;font-size:.85rem}
+.seg.small button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+:root[data-theme="dark"] .seg button[aria-pressed="true"][data-e]{color:#0E1317}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"][data-e]{color:#0E1317}}
+.count{font-family:var(--f-mono);font-size:.75rem;font-weight:500;min-width:20px;padding:0 5px;border-radius:9px;border:1px solid currentColor;opacity:.85;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:7px 11px;font-size:.85rem;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.warn{color:var(--warn);border-color:var(--warn)}
+
+.sections{display:flex;flex-direction:column;gap:12px}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sec-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec-h h2{font-family:var(--f-label);font-weight:600;font-size:1rem;margin:0;letter-spacing:.02em}
+.pill{font-family:var(--f-label);font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;padding:2px 8px;border-radius:20px;color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.pill.abn{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.pill.lim{color:var(--warn);border-color:var(--warn)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:18px;background:var(--bg);max-width:100%}
+.chip button{border:0;background:none;padding:5px 11px;font-size:.85rem;cursor:pointer;text-align:left}
+.chip.on{border-color:var(--accent);background:var(--accent-soft)}
+.chip.on button{color:var(--accent);font-weight:500}
+.chip select{border:0;border-left:1px solid var(--accent);border-radius:0 18px 18px 0;background:transparent;padding:5px 8px;font-size:.82rem;color:var(--accent);max-width:230px}
+.grp{font-family:var(--f-label);font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:2px 0 -4px}
+.inline{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.88rem}
+.inline select{padding:5px 8px;max-width:100%}
+.outro{width:100%;background:var(--bg);border:1px dashed var(--line);border-radius:6px;padding:7px 9px;font-size:.88rem}
+.outro:focus{border-style:solid}
+
+.qrow{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 8px 8px 0}
+.qbody{display:flex;gap:12px;align-items:center}
+.qbody .chips{flex:1;min-width:0}
+.fdial{width:118px;flex:none}
+.fdial svg{width:100%;height:auto;display:block}
+.fdial [data-qf]{cursor:pointer}
+.fdial .cap{font-size:.7rem;color:var(--muted);text-align:center;margin-top:2px;font-family:var(--f-label);letter-spacing:.04em}
+.chip.mini{background:var(--surface)}
+.chip.mini button{padding:4px 10px;font-size:.82rem}
+
+.preview{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--surface);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;max-height:calc(100vh - 24px)}
+@media (max-width:900px){.preview{position:static;max-height:none}}
+.prev-h{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px}
+.copy{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:8px 14px;font-weight:600;cursor:pointer}
+:root[data-theme="dark"] .copy{color:#0E1317}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .copy{color:#0E1317}}
+/* Laudo como folha: sempre fundo branco, Arial 12 justificado (igual ao que é copiado e impresso) */
+#out{margin:0;padding:18px 18px 22px;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;text-align:justify;hyphens:none;overflow:auto;flex:1;min-width:0;overflow-wrap:break-word;border-radius:0 0 0 0}
+#out p{margin:0}
+#out .rt{text-align:center;font-weight:bold}
+#out .sig{text-align:center}
+.foot{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+
+.mbar{display:none}
+@media (max-width:900px){.mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:6;gap:10px;align-items:center;justify-content:space-between;background:var(--surface);border-top:1px solid var(--line);
+  padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}}
+/* iOS amplia a página ao focar campos com fonte < 16px; em telas de toque, fixa 16px */
+@media (pointer:coarse){input,select,textarea,.outro,.chip select,.field input,.field textarea{font-size:16px!important}}
+.mbar .actions{flex-wrap:nowrap}
+.mbar .label{white-space:nowrap}
+.credit{max-width:1180px;margin:28px auto 8px;text-align:center;font-family:var(--f-label);font-size:.78rem;letter-spacing:.06em;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:20px;font-size:.88rem;z-index:20}
+@media (prefers-reduced-motion:no-preference){.chip,.btn{transition:border-color .15s,background .15s}}
+
+@media print{
+  body{background:#fff;padding:0}
+  .wrap > header, main, .prev-h, .foot, .mbar, .toast, .credit{display:none!important}
+  .grid{display:block}
+  .preview{border:0;position:static;max-height:none}
+  #out{padding:0;overflow:visible}
+  @page{margin:2cm}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app" data-eye="OD">
+  <header class="top">
+    <h1>Laudo de Retinografia e Autofluorescência</h1>
+    <p class="sub">Sem seleção, a estrutura sai normal. Achado igual nos dois olhos sai como ambos os olhos.</p>
+  </header>
+
+  <div class="grid">
+    <main>
+      <section class="tech" aria-label="Dados do exame">
+        <div class="field"><label class="label" for="pac">Paciente (opcional)</label><input type="text" id="pac" placeholder="Nome do paciente"></div>
+        <div class="field"><label class="label" for="ind">Indicação clínica (opcional)</label>
+          <input type="text" id="ind" list="indList" placeholder="Ex.: diabetes mellitus, rastreio">
+          <datalist id="indList">
+            <option value="retinopatia diabética, seguimento">
+            <option value="degeneração macular relacionada à idade">
+            <option value="distrofia retiniana hereditária">
+            <option value="glaucoma, avaliação do disco óptico">
+            <option value="oclusão vascular retiniana">
+            <option value="controle pós-operatório">
+          </datalist></div>
+        <div class="field"><label class="label" for="faf">Exame realizado</label>
+          <select id="faf">
+            <option value="sim">Retinografia colorida e autofluorescência</option>
+            <option value="nao">Somente retinografia colorida</option>
+          </select></div>
+      </section>
+
+      <div class="eyebar">
+        <div class="seg" role="group" aria-label="Olho em edição" id="eyeseg">
+          <button type="button" data-e="OD" aria-pressed="true">OD <span class="count" id="cOD">0</span></button>
+          <button type="button" data-e="OE" aria-pressed="false">OE <span class="count" id="cOE">0</span></button>
+        </div>
+        <div class="actions">
+          <button class="btn" id="copyEye">Copiar para OE</button>
+          <button class="btn" id="normEye">Olho normal</button>
+          <button class="btn" id="resetAll">Novo laudo</button>
+        </div>
+      </div>
+
+      <div class="sections" id="sections"></div>
+    </main>
+
+    <aside class="preview" aria-label="Laudo gerado">
+      <div class="prev-h"><span class="label">Laudo</span>
+        <div class="actions"><button class="btn" id="printBtn">Imprimir</button><button class="btn" id="copyPlain">Copiar texto simples</button><button class="copy" id="copyTop">Copiar laudo</button></div></div>
+      <div id="out" tabindex="0" lang="pt-BR"></div>
+      <div class="foot">
+        <div class="field"><label class="label" for="obs">Observações (opcional)</label><textarea id="obs" placeholder="Ex.: Sugere-se correlação com tomografia de coerência óptica."></textarea></div>
+        <div class="field"><label class="label" for="ass">Assinatura (fica salva neste navegador)</label><input type="text" id="ass" placeholder="Dr. Nome Sobrenome · CRM-BA 00000"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<footer class="credit">Desenvolvido por RJFR</footer>
+
+<div class="mbar"><span class="label" id="mstat">OD · OE</span><div class="actions"><button class="btn" id="seeBot">Ver laudo</button><button class="copy" id="copyBot">Copiar laudo</button></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* Cada achado: t = descrição, c = conclusão.
+   l = rótulo do botão; g = opções de um seletor ({g}); q/qo = localização no esquema do fundo ({q} e {qc});
+   sub = subtipos [chave, nome, texto completo da descrição]. */
+const QUAL = [['boa','Boa'],['reg','Regular, limitando a análise'],['nao','Insuficiente, sem condição de interpretação']];
+const QT = {boa:'boa',reg:'regular, limitando a análise',nao:'insuficiente, sem condição de interpretação'};
+const CDV = ['0,1','0,2','0,3','0,4','0,5','0,6','0,7','0,8','0,9'];
+const LOC6 = ['macular','peripapilar','superior','inferior','temporal','nasal'];
+
+const SECTIONS = [
+ {id:'meios', name:'Meios', normal:'transparentes', f:[
+  {id:'opac', l:'Opacidade de meios', g:['leve','moderada','importante'], t:'opacidade de meios {g}', c:'opacidade de meios {g}'},
+  {id:'hv', l:'Hemorragia vítrea', g:['leve','moderada','densa'], t:'hemorragia vítrea {g}', c:'hemorragia vítrea {g}'}
+ ]},
+ {id:'disco', name:'Disco óptico', normal:'corado, de bordos nítidos', f:[
+  {id:'pal', l:'Palidez', sub:[['dif','difusa','palidez difusa de disco óptico'],['temp','temporal','palidez temporal de disco óptico'],['set','setorial','palidez setorial de disco óptico']], t:'palidez de disco óptico', c:'palidez de disco óptico'},
+  {id:'edema', l:'Edema de disco', t:'edema de disco óptico, com bordos borrados', c:'edema de disco óptico'},
+  {id:'esc', l:'Escavação aumentada', t:'escavação aumentada', c:'escavação aumentada'},
+  {id:'notch', l:'Afinamento focal da rima', q:' em região ', qo:['superior','inferior','temporal','nasal'], t:'afinamento focal da rima neural{q}', c:'afinamento focal da rima neural{qc}'},
+  {id:'hemd', l:'Hemorragia peripapilar', t:'hemorragia peripapilar', c:'hemorragia peripapilar'},
+  {id:'atrof', l:'Atrofia peripapilar', t:'atrofia peripapilar', c:'atrofia peripapilar'},
+  {id:'obliq', l:'Disco oblíquo / tilted', t:'disco de inserção oblíqua (tilted)', c:'disco de inserção oblíqua'},
+  {id:'drusd', l:'Drusas de disco', t:'drusas de disco óptico', c:'drusas de disco óptico'},
+  {id:'nvd', l:'Neovasos de disco', t:'neovasos de disco', c:'neovasos de disco óptico'},
+  {id:'fos', l:'Fosseta', t:'fosseta de disco óptico', c:'fosseta de disco óptico'}
+ ]},
+ {id:'macula', name:'Mácula', normal:'brilho foveal presente, sem alterações', f:[
+  {id:'bf', l:'Brilho foveal reduzido', t:'brilho foveal reduzido', c:'brilho foveal reduzido'},
+  {id:'ma', l:'Microaneurismas', t:'microaneurismas', c:'microaneurismas'},
+  {id:'hem', l:'Hemorragia', sub:[['pb','ponto-borrão','hemorragias intrarretinianas em ponto-borrão'],['cv','chama de vela','hemorragias em chama de vela'],['sr','sub-retiniana','hemorragia sub-retiniana'],['pr','pré-retiniana','hemorragia pré-retiniana']], t:'hemorragia macular', c:'hemorragia macular'},
+  {id:'exs', l:'Exsudatos duros', sj:'word', sub:[['esp','esparsos','exsudatos duros esparsos'],['circ','circinados','exsudatos duros circinados'],['conf','confluentes','exsudatos duros confluentes']], t:'exsudatos duros', c:'exsudatos duros'},
+  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas', c:'manchas algodonosas'},
+  {id:'em', l:'Edema macular', t:'espessamento macular sugestivo de edema', c:'imagem sugestiva de edema macular'},
+  {id:'drusas', l:'Drusas', sj:'word', sub:[['duras','duras','drusas duras'],['moles','moles','drusas moles'],['conf','confluentes','drusas confluentes']], t:'drusas', c:'drusas'},
+  {id:'epr', l:'Alterações pigmentares', sub:[['hiper','hiperpigmentação','hiperpigmentação macular'],['hipo','hipopigmentação','hipopigmentação macular'],['mosq','mosqueamento','mosqueamento pigmentar macular']], t:'alterações pigmentares maculares', c:'alterações pigmentares maculares'},
+  {id:'ag', l:'Atrofia geográfica', t:'área de atrofia do epitélio pigmentar da retina, bem delimitada', c:'atrofia geográfica'},
+  {id:'vit', l:'Lesão vitelliforme', t:'lesão amarelada subfoveal, de aspecto vitelliforme', c:'lesão de aspecto vitelliforme'},
+  {id:'disc', l:'Cicatriz disciforme', t:'cicatriz disciforme', c:'cicatriz disciforme'},
+  {id:'mer', l:'Membrana epirretiniana', t:'reflexo sugestivo de membrana epirretiniana', c:'imagem sugestiva de membrana epirretiniana'},
+  {id:'bm', l:'Buraco macular', t:'imagem sugestiva de buraco macular', c:'imagem sugestiva de buraco macular'}
+ ]},
+ {id:'vasos', name:'Vasos', normal:'calibre e trajeto preservados', f:[
+  {id:'estr', l:'Estreitamento arteriolar', t:'estreitamento arteriolar difuso', c:'estreitamento arteriolar difuso'},
+  {id:'cruz', l:'Cruzamentos AV patológicos', t:'cruzamentos arteriovenosos patológicos', c:'cruzamentos arteriovenosos patológicos'},
+  {id:'tort', l:'Tortuosidade vascular', t:'tortuosidade vascular', c:'tortuosidade vascular'},
+  {id:'ensal', l:'Ensalsichamento venoso', t:'ensalsichamento venoso', c:'ensalsichamento venoso'},
+  {id:'irma', l:'IRMA', t:'anormalidades microvasculares intrarretinianas (IRMA)', c:'anormalidades microvasculares intrarretinianas (IRMA)'},
+  {id:'nve', l:'Neovasos de retina', t:'neovasos de retina', c:'neovasos de retina'},
+  {id:'emb', l:'Embainhamento', t:'embainhamento vascular', c:'embainhamento vascular'},
+  {id:'ov', l:'Oclusão venosa', g:['central','de ramo temporal superior','de ramo temporal inferior','hemirretiniana superior','hemirretiniana inferior'], t:'sinais de oclusão venosa {g}', c:'imagens sugestivas de oclusão venosa {g}'},
+  {id:'oa', l:'Oclusão arterial', g:['central','de ramo temporal superior','de ramo temporal inferior','ciliorretiniana'], t:'sinais de oclusão arterial {g}', c:'imagens sugestivas de oclusão arterial {g}'},
+  {id:'maa', l:'Macroaneurisma', t:'macroaneurisma arterial', c:'macroaneurisma arterial'},
+  {id:'holl', l:'Placa de Hollenhorst', t:'êmbolo arteriolar (placa de Hollenhorst)', c:'êmbolo arteriolar (placa de Hollenhorst)'}
+ ]},
+ {id:'ret', name:'Retina', normal:'aplicada, sem lesões no campo avaliado', f:[
+  {id:'ma', l:'Microaneurismas', t:'microaneurismas', c:'microaneurismas'},
+  {id:'hem', l:'Hemorragia', sub:[['pb','ponto-borrão','hemorragias intrarretinianas em ponto-borrão'],['cv','chama de vela','hemorragias em chama de vela'],['sr','sub-retiniana','hemorragia sub-retiniana'],['pr','pré-retiniana','hemorragia pré-retiniana']], t:'hemorragias retinianas', c:'hemorragias retinianas'},
+  {id:'exs', l:'Exsudatos duros', sj:'word', sub:[['esp','esparsos','exsudatos duros esparsos'],['circ','circinados','exsudatos duros circinados'],['conf','confluentes','exsudatos duros confluentes']], t:'exsudatos duros', c:'exsudatos duros'},
+  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas', c:'manchas algodonosas'},
+  {id:'pfc', l:'Fotocoagulação prévia', g:['panretiniana','setorial','focal/grid macular'], t:'cicatrizes de fotocoagulação {g}', c:'cicatrizes de fotocoagulação {g}'},
+  {id:'nevo', l:'Nevo de coroide', t:'nevo de coroide plano', c:'nevo de coroide plano'},
+  {id:'cic', l:'Cicatriz coriorretiniana', t:'cicatriz coriorretiniana', c:'cicatriz coriorretiniana'},
+  {id:'esp', l:'Espículas ósseas', t:'pigmentação em espículas ósseas', c:'alterações pigmentares em espículas ósseas'},
+  {id:'dr', l:'Descolamento de retina', g:['regmatogênico','tracional','exsudativo','misto (tracional-regmatogênico)'], t:'descolamento de retina {g}', c:'descolamento de retina {g}'}
+ ]},
+ /* Padrões juncionais da atrofia geográfica: Holz et al., Am J Ophthalmol 2007 (estudo FAM) */
+ {id:'faf', name:'Autofluorescência', normal:'padrão de autofluorescência preservado', f:[
+  {id:'hipo', l:'Hipoautofluorescência', q:' em região ', qo:LOC6, t:'área de hipoautofluorescência{q}', c:'área de hipoautofluorescência{qc}'},
+  {id:'hiper', l:'Hiperautofluorescência', q:' em região ', qo:LOC6, t:'área de hiperautofluorescência{q}', c:'área de hiperautofluorescência{qc}'},
+  {id:'ga', l:'Atrofia geográfica', sub:[
+     ['sem','sem hiperautofluorescência juncional','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, sem hiperautofluorescência juncional'],
+     ['foc','hiperautofluorescência juncional focal','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional focal'],
+     ['band','hiperautofluorescência juncional em faixa','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional em faixa'],
+     ['dif','hiperautofluorescência juncional difusa','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional difusa']],
+   t:'área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica', c:'atrofia geográfica'},
+  {id:'drus', l:'Drusas', t:'pontos de hiper e hipoautofluorescência no polo posterior, correspondentes a drusas', c:'alterações de autofluorescência correspondentes a drusas'},
+  {id:'anel', l:'Anel de hiperautofluorescência', t:'anel de hiperautofluorescência perifoveal', c:'anel de hiperautofluorescência perifoveal'},
+  {id:'fleck', l:'Flecks', t:'múltiplos flecks hiperautofluorescentes no polo posterior', c:'flecks hiperautofluorescentes no polo posterior'},
+  {id:'vitf', l:'Material vitelliforme', t:'lesão hiperautofluorescente subfoveal, de aspecto vitelliforme', c:'lesão hiperautofluorescente subfoveal de aspecto vitelliforme'},
+  {id:'trato', l:'Trato gravitacional', t:'trajeto de alteração da autofluorescência, de orientação inferior, em trato gravitacional', c:'trato gravitacional'},
+  {id:'bloq', l:'Bloqueio por hemorragia', t:'hipoautofluorescência por bloqueio, correspondente a hemorragia', c:'hemorragia, com bloqueio da autofluorescência'},
+  {id:'laser', l:'Cicatrizes de laser', t:'áreas de hipoautofluorescência correspondentes a cicatrizes de fotocoagulação', c:'cicatrizes de fotocoagulação'},
+  {id:'gran', l:'Padrão granular difuso', t:'padrão granular difuso de autofluorescência', c:'padrão granular difuso de autofluorescência'}
+ ]}
+];
+const QUADS = ['superior','inferior','temporal','nasal'];
+
+const KEY='retinografia-faf-v1', KEYS='retinografia-faf-ass';
+function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});return {q:'boa',cd:'',sel:s,outro:o,ot:''};}
+function blank(){return {pac:'',ind:'',faf:'sim',obs:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
+/* Normaliza um olho salvo: descarta achados que não existem mais e corrige formatos */
+function fixEye(eye){
+  const out=blankEye();if(!eye||typeof eye!=='object')return out;
+  out.q=QT[eye.q]?eye.q:'boa';out.cd=CDV.includes(eye.cd)?eye.cd:'';out.ot=typeof eye.ot==='string'?eye.ot:'';
+  SECTIONS.forEach(sec=>{
+    const src=(eye.sel&&eye.sel[sec.id])||{};out.sel[sec.id]={};
+    sec.f.forEach(f=>{const v=src[f.id];if(v===undefined)return;
+      if(f.q||f.sub){const ok=f.q?(f.qo||QUADS):f.sub.map(x=>x[0]);out.sel[sec.id][f.id]=Array.isArray(v)?v.filter(k=>ok.includes(k)):[];}
+      else if(f.g){const n=+v;out.sel[sec.id][f.id]=Number.isInteger(n)&&n>=0&&n<f.g.length?n:0;}
+      else out.sel[sec.id][f.id]=0;});
+    out.outro[sec.id]=(eye.outro&&typeof eye.outro[sec.id]==='string')?eye.outro[sec.id]:'';
+  });
+  return out;
+}
+let S=blank();
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes){S=Object.assign(blank(),p);S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';if(!['sim','nao'].includes(S.faf))S.faf='sim';}}}catch(e){S=blank();}
+/* A assinatura é reaproveitada dos outros laudos do mesmo endereço */
+let ASS='';try{ASS=localStorage.getItem(KEYS)||localStorage.getItem('usg-ocular-ass')||localStorage.getItem('mapeamento-retina-ass')||'';}catch(e){}
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},300);}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const other=e=>e==='OD'?'OE':'OD';
+const andJoin=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
+const secs_=()=>SECTIONS.filter(s=>s.id!=='faf'||S.faf==='sim');
+
+function phrase(f,v,kind){
+  const s=kind==='c'?f.c:f.t;
+  if(f.q){const a=(f.qo||QUADS).filter(x=>Array.isArray(v)&&v.includes(x));const j=andJoin(a);return s.replace('{q}',a.length?f.q+j:'').replace('{qc}',a.length?f.q+j:'');}
+  if(f.sub){const a=f.sub.filter(x=>Array.isArray(v)&&v.includes(x[0]));if(!a.length)return s;
+    if(f.sj==='word')return s+' '+andJoin(a.map(x=>x[1]));
+    return kind==='c'?s+' ('+andJoin(a.map(x=>x[1]))+')':a.map(x=>x[2]);}
+  return f.g?s.replace('{g}',f.g[+v]??f.g[0]):s;
+}
+function eyeItems(eye,sec,kind){
+  const sel=eye.sel[sec.id];const out=sec.f.filter(f=>sel[f.id]!==undefined).flatMap(f=>[].concat(phrase(f,sel[f.id],kind)));
+  const o=eye.outro[sec.id].trim();if(o)out.push(o);
+  return out;
+}
+/* Descrição (t) ou conclusão (c) de uma estrutura para um olho, com o texto de normalidade na descrição */
+function eyeLines(eye,sec,kind){
+  if(eye.q==='nao')return [];
+  const it=eyeItems(eye,sec,kind);
+  if(kind==='c')return it;
+  if(sec.id==='disco'&&eye.cd){const cd='relação escavação/disco de '+eye.cd;return it.length?[...it,cd]:[sec.normal+', com '+cd];}
+  return it.length?it:[sec.normal];
+}
+/* Agrupa frases idênticas dos dois olhos em "em ambos os olhos" */
+const EYE_LONG={AO:'em ambos os olhos',OD:'no olho direito',OE:'no olho esquerdo'};
+function group(lists){
+  const order=[],map=new Map();
+  ['OD','OE'].forEach(e=>lists[e].forEach(p=>{const k=p.toLowerCase();if(!map.has(k)){map.set(k,{p,eyes:[]});order.push(k);}map.get(k).eyes.push(e);}));
+  return order.map(k=>{const x=map.get(k);const e=x.eyes.length===2?'AO':x.eyes[0];return cap(x.p)+' '+EYE_LONG[e];});
+}
+function qLines(kind){
+  const f=e=>{const q=S.eyes[e].q;return kind==='t'?[QT[q]]:(q==='nao'?['imagens sem condição de interpretação']:[]);};
+  return group({OD:f('OD'),OE:f('OE')});
+}
+function abnormal(eye){
+  if(eye.q==='nao')return 1;
+  let n=0;secs_().forEach(s=>n+=eyeItems(eye,s,'t').length);
+  if(eye.ot.trim())n++;
+  return n;
+}
+function block(title,lines){const one=l=>{let x=l.replace(/^./,c=>c.toLowerCase());const t=title.toLowerCase()+' ';if(x.startsWith(t))x=x.slice(t.length);return x;};
+  return lines.length===1?[title+': '+one(lines[0])+'.']:[title+':',...lines.map(l=>'- '+l+'.')];}
+function report(){
+  const L=[S.faf==='sim'?'RETINOGRAFIA COLORIDA E AUTOFLUORESCÊNCIA':'RETINOGRAFIA COLORIDA',''];
+  if(S.pac.trim())L.push('Paciente: '+S.pac.trim());
+  if(S.ind.trim())L.push('Indicação: '+cap(S.ind.trim().replace(/\.$/,''))+'.');
+  if(S.pac.trim()||S.ind.trim())L.push('');
+  L.push('Técnica: '+(S.faf==='sim'?'retinografia colorida e autofluorescência do fundo de olho.':'retinografia colorida do fundo de olho.'));
+  L.push('',...block('Qualidade das imagens',qLines('t')));
+  const vis=secs_();
+  vis.forEach(s=>{L.push('');L.push(...block(s.name,group({OD:eyeLines(S.eyes.OD,s,'t'),OE:eyeLines(S.eyes.OE,s,'t')})));});
+  {const od=S.eyes.OD.ot.trim(),oe=S.eyes.OE.ot.trim();
+   if(od||oe){L.push('','Outros achados:');
+     if(od&&oe&&od.toLowerCase()===oe.toLowerCase())L.push('Ambos os olhos: '+od);
+     else{if(od)L.push('Olho direito: '+od);if(oe)L.push('Olho esquerdo: '+oe);}}}
+  L.push('','CONCLUSÃO');
+  qLines('c').forEach(l=>L.push('- '+l+'.'));
+  vis.forEach(s=>group({OD:eyeLines(S.eyes.OD,s,'c'),OE:eyeLines(S.eyes.OE,s,'c')}).forEach(l=>L.push('- '+l+'.')));
+  /* Olho sem nenhum achado (e sem texto livre) entra como normal na conclusão */
+  const norm=e=>{const eye=S.eyes[e];return eye.q!=='nao'&&!eye.ot.trim()&&vis.every(s=>eyeLines(eye,s,'c').length===0);};
+  const nt=S.faf==='sim'?'retinografia e autofluorescência sem alterações':'retinografia sem alterações';
+  group({OD:norm('OD')?[nt]:[],OE:norm('OE')?[nt]:[]}).forEach(l=>L.push('- '+l+'.'));
+  if(S.obs.trim())L.push('','OBSERVAÇÕES',S.obs.trim());
+  if(ASS.trim())L.push('','','_______________________________',ASS.trim());
+  return L.join('\n');
+}
+
+/* ---------- render ---------- */
+function pill(n,nao){if(nao)return '<span class="pill lim">sem análise</span>';return `<span class="pill${n?' abn':''}">${n?n+(n>1?' achados':' achado'):'normal'}</span>`;}
+function gopts(f,val){return f.g.map((o,i)=>`<option value="${i}"${+val===i?' selected':''}>${esc(o)}</option>`).join('');}
+/* Esquema do fundo de olho (visão do examinador): OD temporal à esquerda e disco à direita; OE invertido */
+function fundusDial(sec,f,cur){
+  const od=S.eye==='OD',r=50,opts=f.qo||QUADS;
+  const pt=a=>[(r*Math.cos(a*Math.PI/180)).toFixed(1),(r*Math.sin(a*Math.PI/180)).toFixed(1)];
+  const wedge=(a1,a2)=>{const [x1,y1]=pt(a1),[x2,y2]=pt(a2);return `M0 0 L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}Z`;};
+  const W={superior:[-135,-45],inferior:[45,135],temporal:od?[135,225]:[-45,45],nasal:od?[-45,45]:[135,225]};
+  const on=k=>cur.includes(k);
+  const fillOn='fill:var(--accent);fill-opacity:.45',fillOff='fill:var(--surface)';
+  let g='';
+  QUADS.forEach(k=>{if(!opts.includes(k))return;const [a1,a2]=W[k];
+    g+=`<path d="${wedge(a1,a2)}" style="${on(k)?fillOn:fillOff};stroke:var(--line);stroke-width:1" data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" role="button" aria-label="${k}"><title>${k}</title></path>`;});
+  g+=`<circle r="${r}" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>`;
+  const dx=od?22:-22;
+  const mac=opts.includes('macular'),pap=opts.includes('peripapilar');
+  g+=`<circle cx="${dx}" cy="0" r="${pap?9:7}" style="${pap&&on('peripapilar')?fillOn:'fill:var(--surface)'};stroke:var(--muted);stroke-width:1"${pap?` data-s="${sec.id}" data-qf="${f.id}" data-q="peripapilar" role="button" aria-label="peripapilar"`:''}>${pap?'<title>peripapilar</title>':''}</circle>`;
+  g+=`<circle cx="${dx}" cy="0" r="4" style="fill:var(--muted);pointer-events:none"/>`;
+  g+=`<circle r="${mac?9:4}" style="${mac&&on('macular')?fillOn:mac?'fill:var(--surface)':'fill:none'};stroke:var(--muted);stroke-width:1${mac?'':';stroke-dasharray:2 2'}"${mac?` data-s="${sec.id}" data-qf="${f.id}" data-q="macular" role="button" aria-label="macular"`:''}>${mac?'<title>macular</title>':''}</circle>`;
+  g+=`<circle r="1.6" style="fill:var(--muted);pointer-events:none"/>`;
+  const T=(x,y,t)=>`<text x="${x}" y="${y}" style="font:600 10px var(--f-label);fill:var(--muted)" text-anchor="middle" dominant-baseline="central" pointer-events="none">${t}</text>`;
+  g+=T(0,-58,'S')+T(0,58,'I')+T(od?-58:58,0,'T')+T(od?58:-58,0,'N');
+  return `<div class="fdial" aria-hidden="true"><svg viewBox="-66 -66 132 132">${g}</svg><div class="cap">${S.eye}</div></div>`;
+}
+function qualCard(){
+  const eye=S.eyes[S.eye];
+  const chips=QUAL.map(([k,l])=>`<span class="chip${k===eye.q?' on':''}"><button type="button" data-qual="${k}" aria-pressed="${k===eye.q}">${esc(l)}</button></span>`).join('');
+  return `<section class="sec" id="sec-qual"><div class="sec-h"><h2>Qualidade das imagens</h2><span class="pill${eye.q==='boa'?'':eye.q==='nao'?' lim':' abn'}">${esc(QUAL.find(x=>x[0]===eye.q)[1].split(',')[0])}</span></div>
+   <div class="chips">${chips}</div>${eye.q==='nao'?'<p class="hint">Este olho fica sem descrição no laudo e entra na conclusão como imagem sem condição de interpretação.</p>':''}</section>`;
+}
+function secCard(sec){
+  const eye=S.eyes[S.eye],sel=eye.sel[sec.id];const n=eyeItems(eye,sec,'t').length;
+  const chips=sec.f.map(f=>{const on=sel[f.id]!==undefined;
+    return `<span class="chip${on?' on':''}"><button type="button" data-s="${sec.id}" data-f="${f.id}" aria-pressed="${on}">${esc(f.l)}</button>${on&&f.g?`<select aria-label="${esc(f.l)}: opção" data-s="${sec.id}" data-g="${f.id}">${gopts(f,sel[f.id])}</select>`:''}</span>`;}).join('');
+  const subs=sec.f.filter(f=>(f.q||f.sub)&&sel[f.id]!==undefined).map(f=>{
+    const list=f.q?(f.qo||QUADS).map(x=>[x,x]):f.sub;
+    const cur=Array.isArray(sel[f.id])?sel[f.id]:(sel[f.id]=[]);
+    const chipsH=`<div class="chips">${list.map(([k,l])=>{const on=cur.includes(k);return `<span class="chip mini${on?' on':''}"><button type="button" data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" aria-pressed="${on}">${esc(cap(l))}</button></span>`;}).join('')}</div>`;
+    return `<div class="qrow"><span class="label">${esc(f.l)}: ${f.q?'localização':'subtipo (opcional)'}</span>${f.q?`<div class="qbody">${fundusDial(sec,f,cur)}${chipsH}</div>`:chipsH}</div>`;}).join('');
+  const cdRow=sec.id==='disco'?`<div class="inline"><label class="label" for="cdsel">Relação escavação/disco</label><select id="cdsel" data-cd="1"><option value="">Não descrever</option>${CDV.map(v=>`<option value="${v}"${eye.cd===v?' selected':''}>${v}</option>`).join('')}</select></div>`:'';
+  return `<section class="sec" id="sec-${sec.id}"><div class="sec-h"><h2>${esc(sec.name)}</h2>${pill(n,false)}</div>
+  <div class="chips">${chips}</div>${subs}${cdRow}
+  <input class="outro" data-o="${sec.id}" type="text" placeholder="Outro achado (texto livre)" value="${esc(eye.outro[sec.id])}"></section>`;
+}
+function othersCard(){
+  const eye=S.eyes[S.eye];const n=eye.ot.trim()?1:0;
+  return `<section class="sec" id="sec-ot"><div class="sec-h"><h2>Outros achados</h2>${pill(n,false)}</div>
+   <textarea class="outro" data-ot="1" rows="3" placeholder="Texto livre. Em branco, a seção não aparece no laudo." style="resize:vertical">${esc(eye.ot)}</textarea></section>`;
+}
+function renderSections(){$('sections').innerHTML=qualCard()+secs_().map(secCard).join('')+othersCard();}
+function refreshPills(){
+  const eye=S.eyes[S.eye];
+  secs_().forEach(sec=>{const el=document.querySelector('#sec-'+sec.id+' .pill');const n=eyeItems(eye,sec,'t').length;const t=document.createElement('div');t.innerHTML=pill(n,false);el.replaceWith(t.firstElementChild);});
+  const el=document.querySelector('#sec-ot .pill');const t=document.createElement('div');t.innerHTML=pill(eye.ot.trim()?1:0,false);el.replaceWith(t.firstElementChild);
+}
+/* Converte as linhas do laudo em HTML com estilo inline (preservado ao colar no Word/sistema) */
+const P='font-family:Arial,Helvetica,sans-serif;font-size:12pt;text-align:justify;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;';
+function reportHTML(){
+  const lines=report().split('\n');let sig=false;
+  return lines.map((l,i)=>{
+    if(l==='')return `<p style="${P}">&nbsp;</p>`;
+    if(i===0)return `<p class="rt" style="${P}text-align:center;font-weight:bold">${esc(l)}</p>`;
+    if(/^_{5,}$/.test(l)){sig=true;return `<p class="sig" style="${P}text-align:center">${esc(l)}</p>`;}
+    if(sig)return `<p class="sig" style="${P}text-align:center">${esc(l)}</p>`;
+    if(/^[A-ZÇÃÕÉÊÍÓÚ ]+$/.test(l))return `<p style="${P}"><b>${esc(l)}</b></p>`;
+    const m=!l.startsWith('- ')&&l.match(/^([^:]{2,60}):(\s|$)/);
+    if(m)return `<p style="${P}"><b>${esc(m[1])}:</b>${esc(l.slice(m[0].length-m[2].length))}</p>`;
+    return `<p style="${P}">${esc(l)}</p>`;
+  }).join('');
+}
+function update(){
+  $('out').innerHTML=reportHTML();
+  ['OD','OE'].forEach(e=>{$('c'+e).textContent=abnormal(S.eyes[e]);});
+  $('mstat').textContent='OD '+abnormal(S.eyes.OD)+' · OE '+abnormal(S.eyes.OE);
+  save();
+}
+function setEye(e){S.eye=e;$('app').dataset.eye=e;document.querySelector('.mbar').dataset.eye=e;
+  document.querySelectorAll('#eyeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
+  $('copyEye').textContent='Copiar para '+other(e);renderSections();update();}
+
+/* ---------- eventos ---------- */
+const secs=$('sections');
+secs.addEventListener('click',ev=>{
+  const b=ev.target.closest('button,[data-qf]');if(!b)return;const eye=S.eyes[S.eye];
+  if(b.dataset.qual){eye.q=b.dataset.qual;renderSections();update();const nb=document.querySelector(`button[data-qual="${b.dataset.qual}"]`);if(nb)nb.focus();return;}
+  if(b.dataset.qf){const ss=eye.sel[b.dataset.s];if(!Array.isArray(ss[b.dataset.qf]))ss[b.dataset.qf]=[];const arr=ss[b.dataset.qf];const i=arr.indexOf(b.dataset.q);if(i>=0)arr.splice(i,1);else arr.push(b.dataset.q);
+    renderSections();update();const nb=document.querySelector(`button[data-qf="${b.dataset.qf}"][data-q="${b.dataset.q}"]`);if(nb)nb.focus();return;}
+  if(b.dataset.f){
+    const s=b.dataset.s,id=b.dataset.f,sel=eye.sel[s];
+    const fd=SECTIONS.find(x=>x.id===s).f.find(x=>x.id===id);
+    if(sel[id]!==undefined)delete sel[id];else sel[id]=(fd.q||fd.sub)?[]:0;
+    renderSections();update();
+    const nb=document.querySelector(`#sec-${s} button[data-f="${id}"]`);if(nb)nb.focus();
+  }
+});
+secs.addEventListener('change',ev=>{const t=ev.target;
+  if(t.dataset.cd!==undefined){S.eyes[S.eye].cd=t.value;update();return;}
+  if(t.dataset.g){S.eyes[S.eye].sel[t.dataset.s][t.dataset.g]=+t.value;refreshPills();update();}});
+secs.addEventListener('input',ev=>{const t=ev.target,eye=S.eyes[S.eye];
+  if(t.dataset.o!==undefined){eye.outro[t.dataset.o]=t.value;refreshPills();update();}
+  else if(t.dataset.ot){eye.ot=t.value;refreshPills();update();}
+});
+
+document.querySelectorAll('#eyeseg button').forEach(b=>b.addEventListener('click',()=>setEye(b.dataset.e)));
+$('copyEye').addEventListener('click',()=>{const o=other(S.eye);S.eyes[o]=JSON.parse(JSON.stringify(S.eyes[S.eye]));update();toast('Achados de '+S.eye+' copiados para '+o);});
+$('normEye').addEventListener('click',()=>{S.eyes[S.eye]=blankEye();renderSections();update();toast(S.eye+' marcado como normal');});
+let armed=null;
+$('resetAll').addEventListener('click',ev=>{const b=ev.currentTarget;
+  if(!armed){b.textContent='Confirmar novo laudo';b.classList.add('warn');armed=setTimeout(()=>{armed=null;b.textContent='Novo laudo';b.classList.remove('warn');},3500);return;}
+  clearTimeout(armed);armed=null;b.textContent='Novo laudo';b.classList.remove('warn');
+  S=blank();bindTech();setEye('OD');toast('Novo laudo iniciado');});
+
+const TECH=[['pac','pac','value'],['ind','ind','value'],['faf','faf','value'],['obs','obs','value']];
+function bindTech(){TECH.forEach(([id,k,p])=>{$(id)[p]=S[k];});$('ass').value=ASS;}
+TECH.forEach(([id,k,p])=>{const el=$(id);el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{S[k]=el[p];if(k==='faf')renderSections();update();});});
+$('ass').addEventListener('input',e=>{ASS=e.target.value;try{localStorage.setItem(KEYS,ASS);}catch(x){}update();});
+
+let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,1800);}
+/* Copia com formatação (HTML) e texto simples; se o navegador bloquear, tenta a cópia da seleção e, por fim, só seleciona */
+function copy(){
+  const txt=report(),html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}body,p,b{font-family:Arial,Helvetica,sans-serif;font-size:12pt}</style></head><body style="${P}">${reportHTML()}</body></html>`;
+  const selectOut=()=>{const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);return s;};
+  const legacy=()=>{const s=selectOut();let ok=false;try{ok=document.execCommand('copy');}catch(e){}
+    if(ok){s.removeAllRanges();toast('Laudo copiado');}else toast('Texto selecionado, use Copiar do sistema');};
+  try{
+    if(navigator.clipboard&&window.ClipboardItem){
+      const item=new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([txt],{type:'text/plain'})});
+      navigator.clipboard.write([item]).then(()=>toast('Laudo copiado'),legacy);return;
+    }
+  }catch(e){}
+  legacy();
+}
+$('copyTop').addEventListener('click',copy);$('copyBot').addEventListener('click',copy);
+/* Texto sem formatação: o app de destino aplica a própria fonte (útil se o Pages alterar o tamanho) */
+$('copyPlain').addEventListener('click',()=>{const txt=report();
+  const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();toast(ok?'Texto simples copiado':'Não foi possível copiar');};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Texto simples copiado'),fb);else fb();});
+$('seeBot').addEventListener('click',()=>document.querySelector('.preview').scrollIntoView({behavior:'smooth',block:'start'}));
+$('printBtn').addEventListener('click',()=>window.print());
+
+bindTech();setEye(S.eye||'OD');
+</script>
+</body>
+</html>
