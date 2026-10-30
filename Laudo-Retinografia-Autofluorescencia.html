@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Mesmo sistema visual dos outros laudos: formulário por olho | laudo ao vivo. OD = tom quente, OE = azul. */
+/* Mesmo sistema visual dos outros laudos; estrutura do laudo igual à do Mapeamento de Retina. OD = tom quente, OE = azul. */
 :root{
   --bg:#F2F4F5; --surface:#FFFFFF; --ink:#15202A; --muted:#5A6773; --line:#D8DEE3;
   --od:#B0461F; --od-soft:#F6E3DA; --oe:#21608C; --oe-soft:#DCE8F1;
@@ -134,6 +134,8 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
   #out{padding:0;overflow:visible}
   @page{margin:2cm}
 }
+.impr-note{background:var(--surface);border:1px dashed var(--warn);color:var(--warn);border-radius:10px;padding:12px 14px;font-size:.9rem;margin:0}
+.grp:first-child{margin-top:0}
 </style>
 </head>
 <body>
@@ -141,28 +143,31 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
 <div class="wrap" id="app" data-eye="OD">
   <header class="top">
     <h1>Laudo de Retinografia e Autofluorescência</h1>
-    <p class="sub">Sem seleção, a estrutura sai normal. Achado igual nos dois olhos sai como ambos os olhos.</p>
+    <p class="sub">Sem seleção, a estrutura sai normal. Marque só o que estiver alterado.</p>
   </header>
 
   <div class="grid">
     <main>
       <section class="tech" aria-label="Dados do exame">
-        <div class="field"><label class="label" for="pac">Paciente (opcional)</label><input type="text" id="pac" placeholder="Nome do paciente"></div>
+        <div class="row">
+          <div class="field"><label class="label" for="dt">Data</label><input type="date" id="dt"></div>
+          <div class="field grow"><label class="label" for="exam">Exame realizado</label>
+            <select id="exam">
+              <option value="faf">Retinografia colorida e autofluorescência</option>
+              <option value="rt">Somente retinografia colorida</option>
+            </select></div>
+        </div>
         <div class="field"><label class="label" for="ind">Indicação clínica (opcional)</label>
-          <input type="text" id="ind" list="indList" placeholder="Ex.: diabetes mellitus, rastreio">
+          <input type="text" id="ind" list="indList" placeholder="Ex.: degeneração macular relacionada à idade, seguimento">
           <datalist id="indList">
-            <option value="retinopatia diabética, seguimento">
-            <option value="degeneração macular relacionada à idade">
+            <option value="retinopatia diabética, rastreio">
+            <option value="degeneração macular relacionada à idade, seguimento">
+            <option value="uso de hidroxicloroquina, rastreio de toxicidade">
             <option value="distrofia retiniana hereditária">
-            <option value="glaucoma, avaliação do disco óptico">
-            <option value="oclusão vascular retiniana">
-            <option value="controle pós-operatório">
+            <option value="coriorretinopatia serosa central">
+            <option value="glaucoma, documentação do disco óptico">
+            <option value="nevo de coroide, documentação">
           </datalist></div>
-        <div class="field"><label class="label" for="faf">Exame realizado</label>
-          <select id="faf">
-            <option value="sim">Retinografia colorida e autofluorescência</option>
-            <option value="nao">Somente retinografia colorida</option>
-          </select></div>
       </section>
 
       <div class="eyebar">
@@ -185,7 +190,7 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
         <div class="actions"><button class="btn" id="printBtn">Imprimir</button><button class="btn" id="copyPlain">Copiar texto simples</button><button class="copy" id="copyTop">Copiar laudo</button></div></div>
       <div id="out" tabindex="0" lang="pt-BR"></div>
       <div class="foot">
-        <div class="field"><label class="label" for="obs">Observações (opcional)</label><textarea id="obs" placeholder="Ex.: Sugere-se correlação com tomografia de coerência óptica."></textarea></div>
+        <div class="field"><label class="label" for="conduta">Conduta / observações</label><textarea id="conduta" placeholder="Ex.: Sugere-se complementação com tomografia de coerência óptica."></textarea></div>
         <div class="field"><label class="label" for="ass">Assinatura (fica salva neste navegador)</label><input type="text" id="ass" placeholder="Dr. Nome Sobrenome · CRM-BA 00000"></div>
       </div>
     </aside>
@@ -198,113 +203,124 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
 <div class="toast" id="toast" hidden></div>
 
 <script>
-/* Cada achado: t = descrição, c = conclusão.
-   l = rótulo do botão; g = opções de um seletor ({g}); q/qo = localização no esquema do fundo ({q} e {qc});
-   sub = subtipos [chave, nome, texto completo da descrição]. */
-const QUAL = [['boa','Boa'],['reg','Regular, limitando a análise'],['nao','Insuficiente, sem condição de interpretação']];
-const QT = {boa:'boa',reg:'regular, limitando a análise',nao:'insuficiente, sem condição de interpretação'};
-const CDV = ['0,1','0,2','0,3','0,4','0,5','0,6','0,7','0,8','0,9'];
-const LOC6 = ['macular','peripapilar','superior','inferior','temporal','nasal'];
-
+/* Achado: l = botão; t = texto na descrição; c = texto na impressão (se diferente de t).
+   g = seletor; {g} recebe a opção. Com gs, a opção vazia some e as demais entram precedidas de gs.
+   q/qo = localização ({q}); sub = complementos [chave, texto]; one = só um complemento; grp = título de grupo. */
+const LOC = ['macular','peripapilar','superior','inferior','temporal','nasal','média periferia'];
 const SECTIONS = [
  {id:'meios', name:'Meios', normal:'transparentes', f:[
-  {id:'opac', l:'Opacidade de meios', g:['leve','moderada','importante'], t:'opacidade de meios {g}', c:'opacidade de meios {g}'},
-  {id:'hv', l:'Hemorragia vítrea', g:['leve','moderada','densa'], t:'hemorragia vítrea {g}', c:'hemorragia vítrea {g}'}
+  {id:'opac', l:'Opacidade de meios', g:['leve','moderada, limitando a avaliação','que impossibilita a avaliação'], t:'opacidade de meios {g}'},
+  {id:'hv', l:'Hemorragia vítrea', g:['leve','moderada','densa'], t:'hemorragia vítrea {g}'},
+  {id:'weiss', l:'Anel de Weiss', t:'anel de Weiss'},
+  {id:'ast', l:'Hialose asteroide', t:'hialose asteroide'},
+  {id:'sil', l:'Óleo de silicone', t:'óleo de silicone na cavidade vítrea'}
  ]},
  {id:'disco', name:'Disco óptico', normal:'corado, de bordos nítidos', f:[
-  {id:'pal', l:'Palidez', sub:[['dif','difusa','palidez difusa de disco óptico'],['temp','temporal','palidez temporal de disco óptico'],['set','setorial','palidez setorial de disco óptico']], t:'palidez de disco óptico', c:'palidez de disco óptico'},
-  {id:'edema', l:'Edema de disco', t:'edema de disco óptico, com bordos borrados', c:'edema de disco óptico'},
-  {id:'esc', l:'Escavação aumentada', t:'escavação aumentada', c:'escavação aumentada'},
-  {id:'notch', l:'Afinamento focal da rima', q:' em região ', qo:['superior','inferior','temporal','nasal'], t:'afinamento focal da rima neural{q}', c:'afinamento focal da rima neural{qc}'},
-  {id:'hemd', l:'Hemorragia peripapilar', t:'hemorragia peripapilar', c:'hemorragia peripapilar'},
-  {id:'atrof', l:'Atrofia peripapilar', t:'atrofia peripapilar', c:'atrofia peripapilar'},
-  {id:'obliq', l:'Disco oblíquo / tilted', t:'disco de inserção oblíqua (tilted)', c:'disco de inserção oblíqua'},
-  {id:'drusd', l:'Drusas de disco', t:'drusas de disco óptico', c:'drusas de disco óptico'},
-  {id:'nvd', l:'Neovasos de disco', t:'neovasos de disco', c:'neovasos de disco óptico'},
-  {id:'fos', l:'Fosseta', t:'fosseta de disco óptico', c:'fosseta de disco óptico'}
+  {id:'pal', l:'Palidez', sub:[['dif','difusa'],['temp','temporal'],['set','setorial']], one:true, sj:'word', t:'palidez de disco'},
+  {id:'edema', l:'Edema de disco', t:'edema de disco, bordos borrados'},
+  {id:'notch', l:'Afinamento focal da rima', q:', ', qo:['superior','inferior','temporal','nasal'], t:'afinamento focal da rima neural{q}'},
+  {id:'hemd', l:'Hemorragia peripapilar', t:'hemorragia peripapilar em chama de vela'},
+  {id:'atrof', l:'Atrofia peripapilar', t:'atrofia peripapilar'},
+  {id:'obliq', l:'Disco oblíquo / tilted', t:'disco de inserção oblíqua (tilted)'},
+  {id:'drusd', l:'Drusas de disco', t:'drusas de disco óptico'},
+  {id:'nvd', l:'Neovasos de disco', t:'neovasos de disco'},
+  {id:'fos', l:'Fosseta', t:'fosseta de disco óptico'}
  ]},
  {id:'macula', name:'Mácula', normal:'brilho foveal presente, sem alterações', f:[
-  {id:'bf', l:'Brilho foveal reduzido', t:'brilho foveal reduzido', c:'brilho foveal reduzido'},
-  {id:'ma', l:'Microaneurismas', t:'microaneurismas', c:'microaneurismas'},
-  {id:'hem', l:'Hemorragia', sub:[['pb','ponto-borrão','hemorragias intrarretinianas em ponto-borrão'],['cv','chama de vela','hemorragias em chama de vela'],['sr','sub-retiniana','hemorragia sub-retiniana'],['pr','pré-retiniana','hemorragia pré-retiniana']], t:'hemorragia macular', c:'hemorragia macular'},
-  {id:'exs', l:'Exsudatos duros', sj:'word', sub:[['esp','esparsos','exsudatos duros esparsos'],['circ','circinados','exsudatos duros circinados'],['conf','confluentes','exsudatos duros confluentes']], t:'exsudatos duros', c:'exsudatos duros'},
-  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas', c:'manchas algodonosas'},
-  {id:'em', l:'Edema macular', t:'espessamento macular sugestivo de edema', c:'imagem sugestiva de edema macular'},
-  {id:'drusas', l:'Drusas', sj:'word', sub:[['duras','duras','drusas duras'],['moles','moles','drusas moles'],['conf','confluentes','drusas confluentes']], t:'drusas', c:'drusas'},
-  {id:'epr', l:'Alterações pigmentares', sub:[['hiper','hiperpigmentação','hiperpigmentação macular'],['hipo','hipopigmentação','hipopigmentação macular'],['mosq','mosqueamento','mosqueamento pigmentar macular']], t:'alterações pigmentares maculares', c:'alterações pigmentares maculares'},
-  {id:'ag', l:'Atrofia geográfica', t:'área de atrofia do epitélio pigmentar da retina, bem delimitada', c:'atrofia geográfica'},
-  {id:'vit', l:'Lesão vitelliforme', t:'lesão amarelada subfoveal, de aspecto vitelliforme', c:'lesão de aspecto vitelliforme'},
-  {id:'disc', l:'Cicatriz disciforme', t:'cicatriz disciforme', c:'cicatriz disciforme'},
-  {id:'mer', l:'Membrana epirretiniana', t:'reflexo sugestivo de membrana epirretiniana', c:'imagem sugestiva de membrana epirretiniana'},
-  {id:'bm', l:'Buraco macular', t:'imagem sugestiva de buraco macular', c:'imagem sugestiva de buraco macular'}
+  {id:'bf', l:'Brilho foveal reduzido', t:'brilho foveal reduzido'},
+  {id:'drusas', l:'Drusas', sub:[['peq','pequenas'],['med','médias'],['gr','grandes'],['conf','confluentes']], sj:'word', t:'drusas'},
+  {id:'rpd', l:'Pseudodrusas reticulares', t:'pseudodrusas reticulares'},
+  {id:'epr', l:'Alterações pigmentares', sub:[['hiper','hiperpigmentação'],['hipo','hipopigmentação'],['mosq','mosqueamento']], t:'alterações pigmentares'},
+  {id:'ag', l:'Atrofia geográfica', t:'área de atrofia do epitélio pigmentar da retina, bem delimitada, com visualização dos vasos coroideos', c:'atrofia geográfica'},
+  {id:'ma', l:'Microaneurismas', t:'microaneurismas'},
+  {id:'hem', l:'Hemorragia', sj:'full', sub:[['pb','hemorragias intrarretinianas em ponto-borrão'],['cv','hemorragias em chama de vela'],['sr','hemorragia sub-retiniana'],['pr','hemorragia pré-retiniana']], t:'hemorragia macular'},
+  {id:'exs', l:'Exsudatos duros', sub:[['esp','esparsos'],['circ','circinados'],['conf','confluentes']], sj:'word', t:'exsudatos duros'},
+  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas'},
+  {id:'em', l:'Edema macular', t:'espessamento macular sugestivo de edema', c:'edema macular'},
+  {id:'ser', l:'Descolamento seroso', t:'elevação serosa da retina neurossensorial', c:'descolamento seroso da retina neurossensorial'},
+  {id:'vit', l:'Lesão vitelliforme', t:'lesão amarelada subfoveal de aspecto vitelliforme', c:'lesão de aspecto vitelliforme'},
+  {id:'boi', l:'Olho de boi', t:'alteração pigmentar em anel perifoveal (maculopatia em olho de boi)', c:'maculopatia em olho de boi'},
+  {id:'disc', l:'Cicatriz disciforme', t:'cicatriz disciforme'},
+  {id:'mer', l:'Membrana epirretiniana', t:'reflexo celofane sugestivo de membrana epirretiniana', c:'membrana epirretiniana'},
+  {id:'bm', l:'Buraco macular', t:'imagem sugestiva de buraco macular', c:'buraco macular'}
  ]},
  {id:'vasos', name:'Vasos', normal:'calibre e trajeto preservados', f:[
-  {id:'estr', l:'Estreitamento arteriolar', t:'estreitamento arteriolar difuso', c:'estreitamento arteriolar difuso'},
-  {id:'cruz', l:'Cruzamentos AV patológicos', t:'cruzamentos arteriovenosos patológicos', c:'cruzamentos arteriovenosos patológicos'},
-  {id:'tort', l:'Tortuosidade vascular', t:'tortuosidade vascular', c:'tortuosidade vascular'},
-  {id:'ensal', l:'Ensalsichamento venoso', t:'ensalsichamento venoso', c:'ensalsichamento venoso'},
-  {id:'irma', l:'IRMA', t:'anormalidades microvasculares intrarretinianas (IRMA)', c:'anormalidades microvasculares intrarretinianas (IRMA)'},
-  {id:'nve', l:'Neovasos de retina', t:'neovasos de retina', c:'neovasos de retina'},
-  {id:'emb', l:'Embainhamento', t:'embainhamento vascular', c:'embainhamento vascular'},
-  {id:'ov', l:'Oclusão venosa', g:['central','de ramo temporal superior','de ramo temporal inferior','hemirretiniana superior','hemirretiniana inferior'], t:'sinais de oclusão venosa {g}', c:'imagens sugestivas de oclusão venosa {g}'},
-  {id:'oa', l:'Oclusão arterial', g:['central','de ramo temporal superior','de ramo temporal inferior','ciliorretiniana'], t:'sinais de oclusão arterial {g}', c:'imagens sugestivas de oclusão arterial {g}'},
-  {id:'maa', l:'Macroaneurisma', t:'macroaneurisma arterial', c:'macroaneurisma arterial'},
-  {id:'holl', l:'Placa de Hollenhorst', t:'êmbolo arteriolar (placa de Hollenhorst)', c:'êmbolo arteriolar (placa de Hollenhorst)'}
+  {id:'estr', l:'Estreitamento arteriolar', t:'estreitamento arteriolar difuso'},
+  {id:'cruz', l:'Cruzamentos AV patológicos', t:'cruzamentos arteriovenosos patológicos'},
+  {id:'tort', l:'Tortuosidade vascular', t:'tortuosidade vascular'},
+  {id:'ensal', l:'Ensalsichamento venoso', t:'ensalsichamento venoso'},
+  {id:'irma', l:'IRMA', t:'anormalidades microvasculares intrarretinianas (IRMA)'},
+  {id:'nve', l:'Neovasos de retina', t:'neovasos de retina'},
+  {id:'emb', l:'Embainhamento', t:'embainhamento vascular'},
+  {id:'ov', l:'Oclusão venosa', g:['central','de ramo temporal superior','de ramo temporal inferior','hemirretiniana superior','hemirretiniana inferior'], t:'oclusão venosa {g}'},
+  {id:'oa', l:'Oclusão arterial', g:['central','de ramo temporal superior','de ramo temporal inferior','ciliorretiniana'], t:'oclusão arterial {g}'},
+  {id:'maa', l:'Macroaneurisma', t:'macroaneurisma arterial'},
+  {id:'holl', l:'Placa de Hollenhorst', t:'êmbolo arteriolar (placa de Hollenhorst)'}
  ]},
- {id:'ret', name:'Retina', normal:'aplicada, sem lesões no campo avaliado', f:[
-  {id:'ma', l:'Microaneurismas', t:'microaneurismas', c:'microaneurismas'},
-  {id:'hem', l:'Hemorragia', sub:[['pb','ponto-borrão','hemorragias intrarretinianas em ponto-borrão'],['cv','chama de vela','hemorragias em chama de vela'],['sr','sub-retiniana','hemorragia sub-retiniana'],['pr','pré-retiniana','hemorragia pré-retiniana']], t:'hemorragias retinianas', c:'hemorragias retinianas'},
-  {id:'exs', l:'Exsudatos duros', sj:'word', sub:[['esp','esparsos','exsudatos duros esparsos'],['circ','circinados','exsudatos duros circinados'],['conf','confluentes','exsudatos duros confluentes']], t:'exsudatos duros', c:'exsudatos duros'},
-  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas', c:'manchas algodonosas'},
-  {id:'pfc', l:'Fotocoagulação prévia', g:['panretiniana','setorial','focal/grid macular'], t:'cicatrizes de fotocoagulação {g}', c:'cicatrizes de fotocoagulação {g}'},
-  {id:'nevo', l:'Nevo de coroide', t:'nevo de coroide plano', c:'nevo de coroide plano'},
-  {id:'cic', l:'Cicatriz coriorretiniana', t:'cicatriz coriorretiniana', c:'cicatriz coriorretiniana'},
-  {id:'esp', l:'Espículas ósseas', t:'pigmentação em espículas ósseas', c:'alterações pigmentares em espículas ósseas'},
-  {id:'dr', l:'Descolamento de retina', g:['regmatogênico','tracional','exsudativo','misto (tracional-regmatogênico)'], t:'descolamento de retina {g}', c:'descolamento de retina {g}'}
+ {id:'retina', name:'Retina (polo posterior e média periferia)', normal:'aplicada, sem alterações no campo avaliado', f:[
+  {id:'ma', l:'Microaneurismas', t:'microaneurismas'},
+  {id:'hem', l:'Hemorragia', sj:'full', sub:[['pb','hemorragias intrarretinianas em ponto-borrão'],['cv','hemorragias em chama de vela'],['sr','hemorragia sub-retiniana'],['pr','hemorragia pré-retiniana']], t:'hemorragias retinianas'},
+  {id:'exs', l:'Exsudatos duros', t:'exsudatos duros'},
+  {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas'},
+  {id:'pfc', l:'Fotocoagulação prévia', g:['panretiniana','setorial','focal/grid macular'], t:'cicatrizes de fotocoagulação {g}'},
+  {id:'nevo', l:'Nevo de coroide', q:' em região ', qo:['superior','inferior','temporal','nasal','macular','peripapilar'], g:['plana','elevada'], t:'lesão pigmentada de coroide {g}{q}, sugestiva de nevo', c:'nevo de coroide'},
+  {id:'cic', l:'Cicatriz coriorretiniana', t:'cicatriz coriorretiniana'},
+  {id:'esp', l:'Espículas ósseas', t:'pigmentação em espículas ósseas na média periferia'},
+  {id:'dr', l:'Descolamento de retina', g:['regmatogênico','tracional','exsudativo','misto (tracional-regmatogênico)'], t:'descolamento de retina {g}'}
  ]},
- /* Padrões juncionais da atrofia geográfica: Holz et al., Am J Ophthalmol 2007 (estudo FAM) */
- {id:'faf', name:'Autofluorescência', normal:'padrão de autofluorescência preservado', f:[
-  {id:'hipo', l:'Hipoautofluorescência', q:' em região ', qo:LOC6, t:'área de hipoautofluorescência{q}', c:'área de hipoautofluorescência{qc}'},
-  {id:'hiper', l:'Hiperautofluorescência', q:' em região ', qo:LOC6, t:'área de hiperautofluorescência{q}', c:'área de hiperautofluorescência{qc}'},
-  {id:'ga', l:'Atrofia geográfica', sub:[
-     ['sem','sem hiperautofluorescência juncional','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, sem hiperautofluorescência juncional'],
-     ['foc','hiperautofluorescência juncional focal','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional focal'],
-     ['band','hiperautofluorescência juncional em faixa','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional em faixa'],
-     ['dif','hiperautofluorescência juncional difusa','área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica, com hiperautofluorescência juncional difusa']],
-   t:'área de hipoautofluorescência bem delimitada, compatível com atrofia geográfica', c:'atrofia geográfica'},
-  {id:'drus', l:'Drusas', t:'pontos de hiper e hipoautofluorescência no polo posterior, correspondentes a drusas', c:'alterações de autofluorescência correspondentes a drusas'},
-  {id:'anel', l:'Anel de hiperautofluorescência', t:'anel de hiperautofluorescência perifoveal', c:'anel de hiperautofluorescência perifoveal'},
-  {id:'fleck', l:'Flecks', t:'múltiplos flecks hiperautofluorescentes no polo posterior', c:'flecks hiperautofluorescentes no polo posterior'},
-  {id:'vitf', l:'Material vitelliforme', t:'lesão hiperautofluorescente subfoveal, de aspecto vitelliforme', c:'lesão hiperautofluorescente subfoveal de aspecto vitelliforme'},
-  {id:'trato', l:'Trato gravitacional', t:'trajeto de alteração da autofluorescência, de orientação inferior, em trato gravitacional', c:'trato gravitacional'},
-  {id:'bloq', l:'Bloqueio por hemorragia', t:'hipoautofluorescência por bloqueio, correspondente a hemorragia', c:'hemorragia, com bloqueio da autofluorescência'},
-  {id:'laser', l:'Cicatrizes de laser', t:'áreas de hipoautofluorescência correspondentes a cicatrizes de fotocoagulação', c:'cicatrizes de fotocoagulação'},
-  {id:'gran', l:'Padrão granular difuso', t:'padrão granular difuso de autofluorescência', c:'padrão granular difuso de autofluorescência'}
+ /* Padrões de drusas: Bindewald et al., IOVS 2005 (IFAG). Zona juncional da atrofia geográfica: Bindewald et al., Br J Ophthalmol 2005;89:874-8 (doi:10.1136/bjo.2004.057794) e Holz et al., Am J Ophthalmol 2007;143:463-72 (estudo FAM). */
+ {id:'faf', name:'Autofluorescência', faf:true, normal:'padrão preservado, com hipoautofluorescência fisiológica da fóvea, do disco óptico e dos vasos', f:[
+  {grp:'Perda de sinal (hipoautofluorescência)', id:'atr', l:'Atrofia (hipo bem delimitada)', g:['','sem hiperautofluorescência juncional','com hiperautofluorescência juncional focal','com hiperautofluorescência juncional em faixa','com hiperautofluorescência juncional em placas','com hiperautofluorescência juncional difusa'], g0:'zona juncional: não descrever', gs:', ', sub:[['pf','com preservação foveal'],['af','com acometimento foveal']], one:true,
+   t:'área de hipoautofluorescência bem delimitada, compatível com atrofia do epitélio pigmentar da retina{g}', c:'atrofia do epitélio pigmentar da retina{g}'},
+  {id:'hipo', l:'Hipoautofluorescência (outra)', g:['','focal','em placas','pontilhada','difusa'], g0:'morfologia: não descrever', gs:' ', q:' em região ', qo:LOC, t:'hipoautofluorescência{g}{q}'},
+  {id:'bloq', l:'Bloqueio', g:['hemorragia','fluido sub-retiniano','pigmento','fibrose'], t:'hipoautofluorescência por bloqueio, correspondente a {g}', c:'bloqueio da autofluorescência por {g}'},
+  {id:'disc', l:'Cicatriz disciforme', t:'área de hipoautofluorescência com bordas hiperautofluorescentes irregulares, correspondente a cicatriz disciforme', c:'cicatriz disciforme'},
+  {id:'laser', l:'Cicatrizes de laser', t:'múltiplas áreas hipoautofluorescentes arredondadas, correspondentes a cicatrizes de fotocoagulação', c:'cicatrizes de fotocoagulação'},
+  {id:'peri', l:'Perda na média periferia', t:'perda da autofluorescência em placas na média periferia', c:'perda da autofluorescência na média periferia'},
+  {grp:'Aumento de sinal (hiperautofluorescência)', id:'drus', l:'Drusas', g:['','alterações mínimas','focal','em placas','linear','rendilhado','salpicado'], g0:'padrão: não descrever', gs:', com padrão ', t:'alterações de autofluorescência associadas a drusas{g}'},
+  {id:'rpd', l:'Pseudodrusas reticulares', t:'padrão reticular de pontos com halo hipoautofluorescente, sugestivo de pseudodrusas reticulares', c:'padrão sugestivo de pseudodrusas reticulares'},
+  {id:'vit', l:'Material vitelliforme', g:['subfoveal','extrafoveal','multifocal'], t:'lesão hiperautofluorescente {g}, sugestiva de material vitelliforme', c:'material vitelliforme {g}'},
+  {id:'anel', l:'Anel hiperautofluorescente', g:['perifoveal','pericentral, ao longo das arcadas vasculares'], sub:[['pf','com preservação foveal']], t:'anel hiperautofluorescente {g}'},
+  {id:'boi', l:'Olho de boi', t:'hipoautofluorescência central circundada por anel hiperautofluorescente (padrão em olho de boi)', c:'padrão em olho de boi'},
+  {id:'fleck', l:'Flecks', g:['hiperautofluorescentes','hipoautofluorescentes','hiper e hipoautofluorescentes'], sub:[['pp','com preservação peripapilar']], t:'flecks {g} no polo posterior'},
+  {id:'csc', l:'Descolamento seroso', t:'área de descolamento seroso com hipoautofluorescência central e hiperautofluorescência granular nas margens', c:'alteração da autofluorescência em área de descolamento seroso'},
+  {id:'trato', l:'Trato gravitacional', g:['hiperautofluorescente','hipoautofluorescente','misto'], t:'trato gravitacional descendente {g}', c:'trato gravitacional'},
+  {id:'fov', l:'Hiper foveal', t:'hiperautofluorescência foveal, por ausência do pigmento macular', c:'hiperautofluorescência foveal'},
+  {id:'drusd', l:'Drusas de disco', t:'hiperautofluorescência nodular no disco óptico, sugestiva de drusas de disco', c:'drusas de disco óptico'},
+  {id:'lar', l:'Pigmento alaranjado', t:'hiperautofluorescência sobre lesão pigmentada de coroide, sugestiva de pigmento alaranjado (lipofuscina)', c:'pigmento alaranjado sobre lesão pigmentada de coroide'},
+  {id:'hiper', l:'Hiperautofluorescência (outra)', g:['','focal','em placas','pontilhada','difusa'], g0:'morfologia: não descrever', gs:' ', q:' em região ', qo:LOC, t:'hiperautofluorescência{g}{q}'}
  ]}
 ];
 const QUADS = ['superior','inferior','temporal','nasal'];
+const CD = ['fisiológica','aumentada','0,3','0,4','0,5','0,6','0,7','0,8','0,9'];
+/* ICDR: Wilkinson et al., Ophthalmology 2003. Mitchell-Wong: Wong & Mitchell, N Engl J Med 2004. Beckman: Ferris et al., Ophthalmology 2013. */
+const CLS = {
+ icdr:{l:'Retinopatia diabética (ETDRS simplificado)', p:'retinopatia diabética ', o:['Sem retinopatia aparente','Não proliferativa leve','Não proliferativa moderada','Não proliferativa grave','Não proliferativa muito grave','Proliferativa']},
+ mw:{l:'Retinopatia hipertensiva (Mitchell-Wong)', p:'retinopatia hipertensiva ', o:['Ausente','Leve','Moderada','Maligna']},
+ bk:{l:'Degeneração macular relacionada à idade (Beckman)', p:'degeneração macular relacionada à idade, ', o:['Sem sinais','Alterações normais do envelhecimento','Forma inicial','Forma intermediária','Forma tardia neovascular','Forma tardia atrófica']}
+};
+const fafOn=()=>S.exam!=='rt';
+const visSecs=()=>SECTIONS.filter(s=>!s.faf||fafOn());
 
-const KEY='retinografia-faf-v1', KEYS='retinografia-faf-ass';
-function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});return {q:'boa',cd:'',sel:s,outro:o,ot:''};}
-function blank(){return {pac:'',ind:'',faf:'sim',obs:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
-/* Normaliza um olho salvo: descarta achados que não existem mais e corrige formatos */
-function fixEye(eye){
-  const out=blankEye();if(!eye||typeof eye!=='object')return out;
-  out.q=QT[eye.q]?eye.q:'boa';out.cd=CDV.includes(eye.cd)?eye.cd:'';out.ot=typeof eye.ot==='string'?eye.ot:'';
-  SECTIONS.forEach(sec=>{
-    const src=(eye.sel&&eye.sel[sec.id])||{};out.sel[sec.id]={};
-    sec.f.forEach(f=>{const v=src[f.id];if(v===undefined)return;
-      if(f.q||f.sub){const ok=f.q?(f.qo||QUADS):f.sub.map(x=>x[0]);out.sel[sec.id][f.id]=Array.isArray(v)?v.filter(k=>ok.includes(k)):[];}
-      else if(f.g){const n=+v;out.sel[sec.id][f.id]=Number.isInteger(n)&&n>=0&&n<f.g.length?n:0;}
-      else out.sel[sec.id][f.id]=0;});
-    out.outro[sec.id]=(eye.outro&&typeof eye.outro[sec.id]==='string')?eye.outro[sec.id]:'';
-  });
-  return out;
-}
+const KEY='retinografia-faf-v2', KEYS='retinografia-faf-ass';
+function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});return {sel:s,outro:o,cd:'fisiológica',cls:{icdr:'',mw:'',bk:''}};}
+function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);}
+function blank(){return {date:today(),ind:'',exam:'faf',conduta:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
+/* Cada achado marcado fica como {g: índice da opção, s: complementos/localizações} */
+function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
+  SECTIONS.forEach(sec=>{const src=(eye.sel&&eye.sel[sec.id])||{};
+    sec.f.forEach(f=>{const v=src[f.id];if(!v||typeof v!=='object')return;
+      const ok=[...(f.sub||[]).map(x=>x[0]),...(f.qo||[])];
+      const g=Number.isInteger(v.g)&&f.g&&v.g>=0&&v.g<f.g.length?v.g:0;
+      b.sel[sec.id][f.id]={g,s:Array.isArray(v.s)?v.s.filter(k=>ok.includes(k)):[]};});
+    if(eye.outro&&typeof eye.outro[sec.id]==='string')b.outro[sec.id]=eye.outro[sec.id];});
+  if(CD.includes(eye.cd))b.cd=eye.cd;
+  if(eye.cls)Object.keys(CLS).forEach(k=>{if(CLS[k].o.includes(eye.cls[k]))b.cls[k]=eye.cls[k];});
+  return b;}
 let S=blank();
-try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes){S=Object.assign(blank(),p);S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';if(!['sim','nao'].includes(S.faf))S.faf='sim';}}}catch(e){S=blank();}
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes){S=Object.assign(blank(),p);S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';if(!['faf','rt'].includes(S.exam))S.exam='faf';}}}catch(e){S=blank();}
 /* A assinatura é reaproveitada dos outros laudos do mesmo endereço */
-let ASS='';try{ASS=localStorage.getItem(KEYS)||localStorage.getItem('usg-ocular-ass')||localStorage.getItem('mapeamento-retina-ass')||'';}catch(e){}
+let ASS='';try{ASS=localStorage.getItem(KEYS)||localStorage.getItem('mapeamento-retina-ass')||localStorage.getItem('usg-ocular-ass')||'';}catch(e){}
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},300);}
 
 const $=id=>document.getElementById(id);
@@ -312,130 +328,113 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 const other=e=>e==='OD'?'OE':'OD';
 const andJoin=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a[a.length-1];
-const secs_=()=>SECTIONS.filter(s=>s.id!=='faf'||S.faf==='sim');
+const EYE={OD:'Olho direito',OE:'Olho esquerdo'};
 
+/* Monta a frase de um achado; kind 't' = descrição, 'c' = impressão. Pode devolver mais de uma frase (sj:'full') */
 function phrase(f,v,kind){
-  const s=kind==='c'?f.c:f.t;
-  if(f.q){const a=(f.qo||QUADS).filter(x=>Array.isArray(v)&&v.includes(x));const j=andJoin(a);return s.replace('{q}',a.length?f.q+j:'').replace('{qc}',a.length?f.q+j:'');}
-  if(f.sub){const a=f.sub.filter(x=>Array.isArray(v)&&v.includes(x[0]));if(!a.length)return s;
-    if(f.sj==='word')return s+' '+andJoin(a.map(x=>x[1]));
-    return kind==='c'?s+' ('+andJoin(a.map(x=>x[1]))+')':a.map(x=>x[2]);}
-  return f.g?s.replace('{g}',f.g[+v]??f.g[0]):s;
+  let s=kind==='c'&&f.c?f.c:f.t;
+  if(f.g){const o=f.g[v.g]??f.g[0];s=s.replace('{g}',f.gs!==undefined?(o?f.gs+o:''):o);}
+  if(f.q){const a=f.qo.filter(x=>v.s.includes(x));s=s.replace('{q}',a.length?f.q+andJoin(a):'');}
+  if(f.sub){const a=f.sub.filter(x=>v.s.includes(x[0])).map(x=>x[1]);
+    if(f.sj==='full')return a.length?a:[s];
+    if(a.length)s+=f.sj==='word'?' '+andJoin(a):', '+andJoin(a);}
+  return [s];
 }
-function eyeItems(eye,sec,kind){
-  const sel=eye.sel[sec.id];const out=sec.f.filter(f=>sel[f.id]!==undefined).flatMap(f=>[].concat(phrase(f,sel[f.id],kind)));
-  const o=eye.outro[sec.id].trim();if(o)out.push(o);
-  return out;
+function items(eye,sec,kind){const sel=eye.sel[sec.id];const out=sec.f.filter(f=>sel[f.id]).flatMap(f=>phrase(f,sel[f.id],kind));const o=eye.outro[sec.id].trim();if(o)out.push(o);return out;}
+function cdText(cd){return /^\d/.test(cd)?'relação escavação/disco de '+cd:'escavação '+cd;}
+function secText(eye,sec){
+  const it=items(eye,sec,'t');
+  if(sec.id==='disco')return (it.length?it.join('; '):sec.normal)+', '+cdText(eye.cd);
+  if(sec.id==='retina'&&it.length&&!eye.sel.retina.dr)return 'aplicada; '+it.join('; ');
+  return it.length?it.join('; '):sec.normal;
 }
-/* Descrição (t) ou conclusão (c) de uma estrutura para um olho, com o texto de normalidade na descrição */
-function eyeLines(eye,sec,kind){
-  if(eye.q==='nao')return [];
-  const it=eyeItems(eye,sec,kind);
-  if(kind==='c')return it;
-  if(sec.id==='disco'&&eye.cd){const cd='relação escavação/disco de '+eye.cd;return it.length?[...it,cd]:[sec.normal+', com '+cd];}
-  return it.length?it:[sec.normal];
-}
-/* Agrupa frases idênticas dos dois olhos em "em ambos os olhos" */
-const EYE_LONG={AO:'em ambos os olhos',OD:'no olho direito',OE:'no olho esquerdo'};
-function group(lists){
-  const order=[],map=new Map();
-  ['OD','OE'].forEach(e=>lists[e].forEach(p=>{const k=p.toLowerCase();if(!map.has(k)){map.set(k,{p,eyes:[]});order.push(k);}map.get(k).eyes.push(e);}));
-  return order.map(k=>{const x=map.get(k);const e=x.eyes.length===2?'AO':x.eyes[0];return cap(x.p)+' '+EYE_LONG[e];});
-}
-function qLines(kind){
-  const f=e=>{const q=S.eyes[e].q;return kind==='t'?[QT[q]]:(q==='nao'?['imagens sem condição de interpretação']:[]);};
-  return group({OD:f('OD'),OE:f('OE')});
-}
+/* Opacidade que impossibilita a avaliação: o olho não pôde ser analisado, os demais achados são omitidos */
+const IMPR='opacidade de meios que impossibilita a avaliação';
+const impr=eye=>eye.sel.meios.opac&&eye.sel.meios.opac.g===2;
 function abnormal(eye){
-  if(eye.q==='nao')return 1;
-  let n=0;secs_().forEach(s=>n+=eyeItems(eye,s,'t').length);
-  if(eye.ot.trim())n++;
-  return n;
+  if(impr(eye))return [IMPR];
+  const a=[];visSecs().forEach(s=>{a.push(...items(eye,s,'c'));if(s.id==='disco'&&eye.cd==='aumentada')a.push('escavação aumentada');});
+  /* Atrofia marcada na retinografia e na autofluorescência: uma linha só, com o detalhe da autofluorescência */
+  if(fafOn()&&eye.sel.macula.ag&&eye.sel.faf.atr){const i=a.indexOf('atrofia geográfica');if(i>=0)a.splice(i,1);
+    const j=a.findIndex(x=>x.startsWith('atrofia do epitélio pigmentar da retina'));if(j>=0)a[j]=a[j].replace('atrofia do epitélio pigmentar da retina','atrofia geográfica');}
+  Object.keys(CLS).forEach(k=>{const v=eye.cls[k];if(v&&!/^(Ausente|Sem )/.test(v))a.push(CLS[k].p+v.toLowerCase());});
+  return a;
 }
-function block(title,lines){const one=l=>{let x=l.replace(/^./,c=>c.toLowerCase());const t=title.toLowerCase()+' ';if(x.startsWith(t))x=x.slice(t.length);return x;};
-  return lines.length===1?[title+': '+one(lines[0])+'.']:[title+':',...lines.map(l=>'- '+l+'.')];}
+function fmtDate(d){if(!d)return '';const [y,m,dd]=d.split('-');return dd+'/'+m+'/'+y;}
 function report(){
-  const L=[S.faf==='sim'?'RETINOGRAFIA COLORIDA E AUTOFLUORESCÊNCIA':'RETINOGRAFIA COLORIDA',''];
-  if(S.pac.trim())L.push('Paciente: '+S.pac.trim());
+  const L=[fafOn()?'RETINOGRAFIA COLORIDA E AUTOFLUORESCÊNCIA':'RETINOGRAFIA COLORIDA','','Data: '+fmtDate(S.date)];
   if(S.ind.trim())L.push('Indicação: '+cap(S.ind.trim().replace(/\.$/,''))+'.');
-  if(S.pac.trim()||S.ind.trim())L.push('');
-  L.push('Técnica: '+(S.faf==='sim'?'retinografia colorida e autofluorescência do fundo de olho.':'retinografia colorida do fundo de olho.'));
-  L.push('',...block('Qualidade das imagens',qLines('t')));
-  const vis=secs_();
-  vis.forEach(s=>{L.push('');L.push(...block(s.name,group({OD:eyeLines(S.eyes.OD,s,'t'),OE:eyeLines(S.eyes.OE,s,'t')})));});
-  {const od=S.eyes.OD.ot.trim(),oe=S.eyes.OE.ot.trim();
-   if(od||oe){L.push('','Outros achados:');
-     if(od&&oe&&od.toLowerCase()===oe.toLowerCase())L.push('Ambos os olhos: '+od);
-     else{if(od)L.push('Olho direito: '+od);if(oe)L.push('Olho esquerdo: '+oe);}}}
-  L.push('','CONCLUSÃO');
-  qLines('c').forEach(l=>L.push('- '+l+'.'));
-  vis.forEach(s=>group({OD:eyeLines(S.eyes.OD,s,'c'),OE:eyeLines(S.eyes.OE,s,'c')}).forEach(l=>L.push('- '+l+'.')));
-  /* Olho sem nenhum achado (e sem texto livre) entra como normal na conclusão */
-  const norm=e=>{const eye=S.eyes[e];return eye.q!=='nao'&&!eye.ot.trim()&&vis.every(s=>eyeLines(eye,s,'c').length===0);};
-  const nt=S.faf==='sim'?'retinografia e autofluorescência sem alterações':'retinografia sem alterações';
-  group({OD:norm('OD')?[nt]:[],OE:norm('OE')?[nt]:[]}).forEach(l=>L.push('- '+l+'.'));
-  if(S.obs.trim())L.push('','OBSERVAÇÕES',S.obs.trim());
+  ['OD','OE'].forEach(e=>{
+    const eye=S.eyes[e];L.push('',EYE[e].toUpperCase());
+    if(impr(eye)){L.push('- '+cap(IMPR)+'.');return;}
+    visSecs().forEach(s=>L.push('- '+s.name+': '+secText(eye,s)+'.'));
+    Object.keys(CLS).forEach(k=>{if(eye.cls[k])L.push('- '+CLS[k].l+': '+eye.cls[k].toLowerCase()+'.');});
+  });
+  L.push('','IMPRESSÃO DIAGNÓSTICA');
+  const imp=e=>{const a=abnormal(S.eyes[e]);return a.length?cap(a.join('; ')):'Exame dentro dos limites da normalidade';};
+  const od=imp('OD'),oe=imp('OE');
+  if(od===oe)L.push('Ambos os olhos: '+od+'.');else{L.push('Olho direito: '+od+'.');L.push('Olho esquerdo: '+oe+'.');}
+  if(S.conduta.trim())L.push('','CONDUTA','- '+S.conduta.trim().split(/\n+/).join('\n- '));
   if(ASS.trim())L.push('','','_______________________________',ASS.trim());
   return L.join('\n');
 }
 
 /* ---------- render ---------- */
-function pill(n,nao){if(nao)return '<span class="pill lim">sem análise</span>';return `<span class="pill${n?' abn':''}">${n?n+(n>1?' achados':' achado'):'normal'}</span>`;}
-function gopts(f,val){return f.g.map((o,i)=>`<option value="${i}"${+val===i?' selected':''}>${esc(o)}</option>`).join('');}
+function opts(list,val){return list.map(o=>{const v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(t)}</option>`;}).join('');}
+function pillH(n){return `<span class="pill${n?' abn':''}">${n?n+(n>1?' achados':' achado'):'normal'}</span>`;}
 /* Esquema do fundo de olho (visão do examinador): OD temporal à esquerda e disco à direita; OE invertido */
 function fundusDial(sec,f,cur){
-  const od=S.eye==='OD',r=50,opts=f.qo||QUADS;
+  const od=S.eye==='OD',r=50,opts=f.qo;
   const pt=a=>[(r*Math.cos(a*Math.PI/180)).toFixed(1),(r*Math.sin(a*Math.PI/180)).toFixed(1)];
   const wedge=(a1,a2)=>{const [x1,y1]=pt(a1),[x2,y2]=pt(a2);return `M0 0 L${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}Z`;};
   const W={superior:[-135,-45],inferior:[45,135],temporal:od?[135,225]:[-45,45],nasal:od?[-45,45]:[135,225]};
   const on=k=>cur.includes(k);
   const fillOn='fill:var(--accent);fill-opacity:.45',fillOff='fill:var(--surface)';
+  const hit=k=>` data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" role="button" aria-label="${k}"`;
   let g='';
   QUADS.forEach(k=>{if(!opts.includes(k))return;const [a1,a2]=W[k];
-    g+=`<path d="${wedge(a1,a2)}" style="${on(k)?fillOn:fillOff};stroke:var(--line);stroke-width:1" data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" role="button" aria-label="${k}"><title>${k}</title></path>`;});
+    g+=`<path d="${wedge(a1,a2)}" style="${on(k)?fillOn:fillOff};stroke:var(--line);stroke-width:1"${hit(k)}><title>${k}</title></path>`;});
   g+=`<circle r="${r}" style="fill:none;stroke:var(--muted);stroke-width:1.2"/>`;
-  const dx=od?22:-22;
-  const mac=opts.includes('macular'),pap=opts.includes('peripapilar');
-  g+=`<circle cx="${dx}" cy="0" r="${pap?9:7}" style="${pap&&on('peripapilar')?fillOn:'fill:var(--surface)'};stroke:var(--muted);stroke-width:1"${pap?` data-s="${sec.id}" data-qf="${f.id}" data-q="peripapilar" role="button" aria-label="peripapilar"`:''}>${pap?'<title>peripapilar</title>':''}</circle>`;
+  const dx=od?22:-22,mac=opts.includes('macular'),pap=opts.includes('peripapilar');
+  g+=`<circle cx="${dx}" cy="0" r="${pap?9:7}" style="${pap&&on('peripapilar')?fillOn:'fill:var(--surface)'};stroke:var(--muted);stroke-width:1"${pap?hit('peripapilar'):''}>${pap?'<title>peripapilar</title>':''}</circle>`;
   g+=`<circle cx="${dx}" cy="0" r="4" style="fill:var(--muted);pointer-events:none"/>`;
-  g+=`<circle r="${mac?9:4}" style="${mac&&on('macular')?fillOn:mac?'fill:var(--surface)':'fill:none'};stroke:var(--muted);stroke-width:1${mac?'':';stroke-dasharray:2 2'}"${mac?` data-s="${sec.id}" data-qf="${f.id}" data-q="macular" role="button" aria-label="macular"`:''}>${mac?'<title>macular</title>':''}</circle>`;
+  g+=`<circle r="${mac?9:4}" style="${mac&&on('macular')?fillOn:mac?'fill:var(--surface)':'fill:none'};stroke:var(--muted);stroke-width:1${mac?'':';stroke-dasharray:2 2'}"${mac?hit('macular'):''}>${mac?'<title>macular</title>':''}</circle>`;
   g+=`<circle r="1.6" style="fill:var(--muted);pointer-events:none"/>`;
   const T=(x,y,t)=>`<text x="${x}" y="${y}" style="font:600 10px var(--f-label);fill:var(--muted)" text-anchor="middle" dominant-baseline="central" pointer-events="none">${t}</text>`;
   g+=T(0,-58,'S')+T(0,58,'I')+T(od?-58:58,0,'T')+T(od?58:-58,0,'N');
   return `<div class="fdial" aria-hidden="true"><svg viewBox="-66 -66 132 132">${g}</svg><div class="cap">${S.eye}</div></div>`;
 }
-function qualCard(){
-  const eye=S.eyes[S.eye];
-  const chips=QUAL.map(([k,l])=>`<span class="chip${k===eye.q?' on':''}"><button type="button" data-qual="${k}" aria-pressed="${k===eye.q}">${esc(l)}</button></span>`).join('');
-  return `<section class="sec" id="sec-qual"><div class="sec-h"><h2>Qualidade das imagens</h2><span class="pill${eye.q==='boa'?'':eye.q==='nao'?' lim':' abn'}">${esc(QUAL.find(x=>x[0]===eye.q)[1].split(',')[0])}</span></div>
-   <div class="chips">${chips}</div>${eye.q==='nao'?'<p class="hint">Este olho fica sem descrição no laudo e entra na conclusão como imagem sem condição de interpretação.</p>':''}</section>`;
+function chip(sec,f,sel){const v=sel[f.id],on=!!v;
+  const gsel=on&&f.g?`<select aria-label="${esc(f.l)}: opção" data-s="${sec.id}" data-g="${f.id}">${f.g.map((o,i)=>`<option value="${i}"${v.g===i?' selected':''}>${esc(o||f.g0||'não especificar')}</option>`).join('')}</select>`:'';
+  return `<span class="chip${on?' on':''}"><button type="button" data-s="${sec.id}" data-f="${f.id}" aria-pressed="${on}">${esc(f.l)}</button>${gsel}</span>`;}
+function subRows(sec,sel){
+  return sec.f.filter(f=>(f.sub||f.q)&&sel[f.id]).map(f=>{const cur=sel[f.id].s;
+    const list=f.q?f.qo.map(x=>[x,x]):f.sub;
+    const chipsH=`<div class="chips">${list.map(([k,l])=>{const on=cur.includes(k);return `<span class="chip mini${on?' on':''}"><button type="button" data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" aria-pressed="${on}">${esc(cap(l))}</button></span>`;}).join('')}</div>`;
+    return `<div class="qrow"><span class="label">${esc(f.l)}: ${f.q?'localização':'complemento (opcional)'}</span>${f.q?`<div class="qbody">${fundusDial(sec,f,cur)}${chipsH}</div>`:chipsH}</div>`;}).join('');
 }
 function secCard(sec){
-  const eye=S.eyes[S.eye],sel=eye.sel[sec.id];const n=eyeItems(eye,sec,'t').length;
-  const chips=sec.f.map(f=>{const on=sel[f.id]!==undefined;
-    return `<span class="chip${on?' on':''}"><button type="button" data-s="${sec.id}" data-f="${f.id}" aria-pressed="${on}">${esc(f.l)}</button>${on&&f.g?`<select aria-label="${esc(f.l)}: opção" data-s="${sec.id}" data-g="${f.id}">${gopts(f,sel[f.id])}</select>`:''}</span>`;}).join('');
-  const subs=sec.f.filter(f=>(f.q||f.sub)&&sel[f.id]!==undefined).map(f=>{
-    const list=f.q?(f.qo||QUADS).map(x=>[x,x]):f.sub;
-    const cur=Array.isArray(sel[f.id])?sel[f.id]:(sel[f.id]=[]);
-    const chipsH=`<div class="chips">${list.map(([k,l])=>{const on=cur.includes(k);return `<span class="chip mini${on?' on':''}"><button type="button" data-s="${sec.id}" data-qf="${f.id}" data-q="${k}" aria-pressed="${on}">${esc(cap(l))}</button></span>`;}).join('')}</div>`;
-    return `<div class="qrow"><span class="label">${esc(f.l)}: ${f.q?'localização':'subtipo (opcional)'}</span>${f.q?`<div class="qbody">${fundusDial(sec,f,cur)}${chipsH}</div>`:chipsH}</div>`;}).join('');
-  const cdRow=sec.id==='disco'?`<div class="inline"><label class="label" for="cdsel">Relação escavação/disco</label><select id="cdsel" data-cd="1"><option value="">Não descrever</option>${CDV.map(v=>`<option value="${v}"${eye.cd===v?' selected':''}>${v}</option>`).join('')}</select></div>`:'';
-  return `<section class="sec" id="sec-${sec.id}"><div class="sec-h"><h2>${esc(sec.name)}</h2>${pill(n,false)}</div>
-  <div class="chips">${chips}</div>${subs}${cdRow}
+  const eye=S.eyes[S.eye],sel=eye.sel[sec.id];const n=items(eye,sec,'t').length;
+  let chips;
+  if(sec.f.some(f=>f.grp)){const parts=[];let cur=null;
+    sec.f.forEach(f=>{if(f.grp){cur={h:f.grp,c:[]};parts.push(cur);}cur.c.push(chip(sec,f,sel));});
+    chips=parts.map(p=>`<p class="grp">${esc(p.h)}</p><div class="chips">${p.c.join('')}</div>`).join('');
+  }else chips=`<div class="chips">${sec.f.map(f=>chip(sec,f,sel)).join('')}</div>`;
+  const extra=sec.id==='disco'?`<div class="inline"><label class="label" for="cd">Escavação</label><select id="cd" data-x="cd">${opts(CD.map(v=>[v,/^\d/.test(v)?'E/D '+v:cap(v)]),eye.cd)}</select></div>`:'';
+  return `<section class="sec" id="sec-${sec.id}"><div class="sec-h"><h2>${esc(sec.name)}</h2>${pillH(n)}</div>
+  ${extra}${chips}${subRows(sec,sel)}
   <input class="outro" data-o="${sec.id}" type="text" placeholder="Outro achado (texto livre)" value="${esc(eye.outro[sec.id])}"></section>`;
 }
-function othersCard(){
-  const eye=S.eyes[S.eye];const n=eye.ot.trim()?1:0;
-  return `<section class="sec" id="sec-ot"><div class="sec-h"><h2>Outros achados</h2>${pill(n,false)}</div>
-   <textarea class="outro" data-ot="1" rows="3" placeholder="Texto livre. Em branco, a seção não aparece no laudo." style="resize:vertical">${esc(eye.ot)}</textarea></section>`;
-}
-function renderSections(){$('sections').innerHTML=qualCard()+secs_().map(secCard).join('')+othersCard();}
-function refreshPills(){
+function clsCard(){const eye=S.eyes[S.eye];
+  const cls=Object.keys(CLS).map(k=>`<div class="field"><label class="label" for="cl-${k}">${esc(CLS[k].l)}</label><select id="cl-${k}" data-c="${k}"><option value="">não descrever</option>${opts(CLS[k].o,eye.cls[k])}</select></div>`).join('');
+  return `<section class="sec"><div class="sec-h"><h2>Classificações</h2><span class="pill">opcional</span></div><div class="row">${cls}</div></section>`;}
+function renderSections(){
   const eye=S.eyes[S.eye];
-  secs_().forEach(sec=>{const el=document.querySelector('#sec-'+sec.id+' .pill');const n=eyeItems(eye,sec,'t').length;const t=document.createElement('div');t.innerHTML=pill(n,false);el.replaceWith(t.firstElementChild);});
-  const el=document.querySelector('#sec-ot .pill');const t=document.createElement('div');t.innerHTML=pill(eye.ot.trim()?1:0,false);el.replaceWith(t.firstElementChild);
+  if(impr(eye)){$('sections').innerHTML=secCard(SECTIONS[0])+`<p class="impr-note">Exame impraticável em ${S.eye}: as demais estruturas não entram no laudo deste olho. Os achados marcados ficam guardados e voltam se você mudar a opacidade de meios.</p>`;return;}
+  $('sections').innerHTML=visSecs().map(secCard).join('')+clsCard();
 }
-/* Converte as linhas do laudo em HTML com estilo inline (preservado ao colar no Word/sistema) */
+function refreshPill(id){const el=document.querySelector('#sec-'+id+' .pill');if(!el)return;const n=items(S.eyes[S.eye],SECTIONS.find(x=>x.id===id),'t').length;el.className='pill'+(n?' abn':'');el.textContent=n?n+(n>1?' achados':' achado'):'normal';}
+/* Converte as linhas do laudo em HTML com estilo inline (preservado ao colar no Word/Pages) */
 const P='font-family:Arial,Helvetica,sans-serif;font-size:12pt;text-align:justify;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;';
 function reportHTML(){
   const lines=report().split('\n');let sig=false;
@@ -444,7 +443,7 @@ function reportHTML(){
     if(i===0)return `<p class="rt" style="${P}text-align:center;font-weight:bold">${esc(l)}</p>`;
     if(/^_{5,}$/.test(l)){sig=true;return `<p class="sig" style="${P}text-align:center">${esc(l)}</p>`;}
     if(sig)return `<p class="sig" style="${P}text-align:center">${esc(l)}</p>`;
-    if(/^[A-ZÇÃÕÉÊÍÓÚ ]+$/.test(l))return `<p style="${P}"><b>${esc(l)}</b></p>`;
+    if(/^[A-ZÀ-Ý ()]+$/.test(l))return `<p style="${P}"><b>${esc(l)}</b></p>`;
     const m=!l.startsWith('- ')&&l.match(/^([^:]{2,60}):(\s|$)/);
     if(m)return `<p style="${P}"><b>${esc(m[1])}:</b>${esc(l.slice(m[0].length-m[2].length))}</p>`;
     return `<p style="${P}">${esc(l)}</p>`;
@@ -452,36 +451,33 @@ function reportHTML(){
 }
 function update(){
   $('out').innerHTML=reportHTML();
-  ['OD','OE'].forEach(e=>{$('c'+e).textContent=abnormal(S.eyes[e]);});
-  $('mstat').textContent='OD '+abnormal(S.eyes.OD)+' · OE '+abnormal(S.eyes.OE);
+  ['OD','OE'].forEach(e=>{$('c'+e).textContent=abnormal(S.eyes[e]).length;});
+  $('mstat').textContent='OD '+abnormal(S.eyes.OD).length+' · OE '+abnormal(S.eyes.OE).length+' achados';
   save();
 }
 function setEye(e){S.eye=e;$('app').dataset.eye=e;document.querySelector('.mbar').dataset.eye=e;
   document.querySelectorAll('#eyeseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.e===e));
   $('copyEye').textContent='Copiar para '+other(e);renderSections();update();}
+function refocus(sel){const nb=document.querySelector(sel);if(nb&&nb.focus)nb.focus();}
 
 /* ---------- eventos ---------- */
 const secs=$('sections');
+const fdef=(s,id)=>SECTIONS.find(x=>x.id===s).f.find(x=>x.id===id);
 secs.addEventListener('click',ev=>{
   const b=ev.target.closest('button,[data-qf]');if(!b)return;const eye=S.eyes[S.eye];
-  if(b.dataset.qual){eye.q=b.dataset.qual;renderSections();update();const nb=document.querySelector(`button[data-qual="${b.dataset.qual}"]`);if(nb)nb.focus();return;}
-  if(b.dataset.qf){const ss=eye.sel[b.dataset.s];if(!Array.isArray(ss[b.dataset.qf]))ss[b.dataset.qf]=[];const arr=ss[b.dataset.qf];const i=arr.indexOf(b.dataset.q);if(i>=0)arr.splice(i,1);else arr.push(b.dataset.q);
-    renderSections();update();const nb=document.querySelector(`button[data-qf="${b.dataset.qf}"][data-q="${b.dataset.q}"]`);if(nb)nb.focus();return;}
-  if(b.dataset.f){
-    const s=b.dataset.s,id=b.dataset.f,sel=eye.sel[s];
-    const fd=SECTIONS.find(x=>x.id===s).f.find(x=>x.id===id);
-    if(sel[id]!==undefined)delete sel[id];else sel[id]=(fd.q||fd.sub)?[]:0;
-    renderSections();update();
-    const nb=document.querySelector(`#sec-${s} button[data-f="${id}"]`);if(nb)nb.focus();
-  }
+  if(b.dataset.qf){const f=fdef(b.dataset.s,b.dataset.qf),v=eye.sel[b.dataset.s][b.dataset.qf];if(!v)return;const k=b.dataset.q,i=v.s.indexOf(k);
+    if(i>=0)v.s.splice(i,1);else{if(f.one&&f.sub&&f.sub.some(x=>x[0]===k))v.s=v.s.filter(x=>!f.sub.some(y=>y[0]===x));v.s.push(k);}
+    renderSections();update();refocus(`button[data-qf="${b.dataset.qf}"][data-q="${k}"][data-s="${b.dataset.s}"]`);return;}
+  if(b.dataset.f){const s=b.dataset.s,id=b.dataset.f,sel=eye.sel[s];
+    if(sel[id])delete sel[id];else sel[id]={g:0,s:[]};
+    renderSections();update();refocus(`#sec-${s} button[data-f="${id}"]`);}
 });
-secs.addEventListener('change',ev=>{const t=ev.target;
-  if(t.dataset.cd!==undefined){S.eyes[S.eye].cd=t.value;update();return;}
-  if(t.dataset.g){S.eyes[S.eye].sel[t.dataset.s][t.dataset.g]=+t.value;refreshPills();update();}});
-secs.addEventListener('input',ev=>{const t=ev.target,eye=S.eyes[S.eye];
-  if(t.dataset.o!==undefined){eye.outro[t.dataset.o]=t.value;refreshPills();update();}
-  else if(t.dataset.ot){eye.ot=t.value;refreshPills();update();}
+secs.addEventListener('change',ev=>{const t=ev.target,eye=S.eyes[S.eye];
+  if(t.dataset.g){eye.sel[t.dataset.s][t.dataset.g].g=+t.value;if(t.dataset.s==='meios')renderSections();else refreshPill(t.dataset.s);update();}
+  else if(t.dataset.x){eye[t.dataset.x]=t.value;update();}
+  else if(t.dataset.c){eye.cls[t.dataset.c]=t.value;update();}
 });
+secs.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.o!==undefined){S.eyes[S.eye].outro[t.dataset.o]=t.value;refreshPill(t.dataset.o);update();}});
 
 document.querySelectorAll('#eyeseg button').forEach(b=>b.addEventListener('click',()=>setEye(b.dataset.e)));
 $('copyEye').addEventListener('click',()=>{const o=other(S.eye);S.eyes[o]=JSON.parse(JSON.stringify(S.eyes[S.eye]));update();toast('Achados de '+S.eye+' copiados para '+o);});
@@ -490,11 +486,11 @@ let armed=null;
 $('resetAll').addEventListener('click',ev=>{const b=ev.currentTarget;
   if(!armed){b.textContent='Confirmar novo laudo';b.classList.add('warn');armed=setTimeout(()=>{armed=null;b.textContent='Novo laudo';b.classList.remove('warn');},3500);return;}
   clearTimeout(armed);armed=null;b.textContent='Novo laudo';b.classList.remove('warn');
-  S=blank();bindTech();setEye('OD');toast('Novo laudo iniciado');});
+  S=blank();bindTech();setEye('OD');toast('Novo laudo iniciado, ambos os olhos normais');});
 
-const TECH=[['pac','pac','value'],['ind','ind','value'],['faf','faf','value'],['obs','obs','value']];
-function bindTech(){TECH.forEach(([id,k,p])=>{$(id)[p]=S[k];});$('ass').value=ASS;}
-TECH.forEach(([id,k,p])=>{const el=$(id);el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{S[k]=el[p];if(k==='faf')renderSections();update();});});
+const TECH=[['dt','date'],['ind','ind'],['exam','exam'],['conduta','conduta']];
+function bindTech(){TECH.forEach(([id,k])=>{$(id).value=S[k];});$('ass').value=ASS;}
+TECH.forEach(([id,k])=>{const el=$(id);el.addEventListener(el.tagName==='SELECT'||el.type==='date'?'change':'input',()=>{S[k]=el.value;if(k==='exam')renderSections();update();});});
 $('ass').addEventListener('input',e=>{ASS=e.target.value;try{localStorage.setItem(KEYS,ASS);}catch(x){}update();});
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,1800);}
