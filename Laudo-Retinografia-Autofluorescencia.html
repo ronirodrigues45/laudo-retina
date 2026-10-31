@@ -216,14 +216,14 @@ const SECTIONS = [
   {id:'subv', l:'Substituto vítreo', g:['óleo de silicone','gás'], t:'cavidade vítrea preenchida por {g}'}
  ]},
  {id:'disco', name:'Disco óptico', normal:'corado, de bordos nítidos', f:[
+  {id:'atrof', l:'Atrofia peripapilar', t:'atrofia peripapilar'},
+  {id:'nvd', l:'Neovasos de disco', t:'neovasos de disco'},
+  {id:'obliq', l:'Disco oblíquo / tilted', t:'disco de inserção oblíqua (tilted)'},
   {id:'pal', l:'Palidez', sub:[['dif','difusa'],['temp','temporal'],['set','setorial']], one:true, sj:'word', t:'palidez de disco'},
   {id:'edema', l:'Edema de disco', t:'edema de disco, bordos borrados'},
   {id:'notch', l:'Afinamento focal da rima', q:', ', qo:['superior','inferior','temporal','nasal'], t:'afinamento focal da rima neural{q}'},
   {id:'hemd', l:'Hemorragia peripapilar', t:'hemorragia peripapilar em chama de vela'},
-  {id:'atrof', l:'Atrofia peripapilar', t:'atrofia peripapilar'},
-  {id:'obliq', l:'Disco oblíquo / tilted', t:'disco de inserção oblíqua (tilted)'},
   {id:'drusd', l:'Drusas de disco', t:'drusas de disco óptico'},
-  {id:'nvd', l:'Neovasos de disco', t:'neovasos de disco'},
   {id:'fos', l:'Fosseta', t:'fosseta de disco óptico'}
  ]},
  {id:'macula', name:'Mácula', normal:'brilho foveal presente, sem alterações', f:[
@@ -292,7 +292,7 @@ const SECTIONS = [
  ]}
 ];
 const QUADS = ['superior','inferior','temporal','nasal'];
-const CD = ['fisiológica','aumentada','0,3','0,4','0,5','0,6','0,7','0,8','0,9'];
+const CD = ['fisiológica','aumentada'];
 /* ICDR: Wilkinson et al., Ophthalmology 2003. Mitchell-Wong: Wong & Mitchell, N Engl J Med 2004. Beckman: Ferris et al., Ophthalmology 2013. */
 const CLS = {
  icdr:{l:'Retinopatia diabética (ETDRS simplificado)', p:'retinopatia diabética ', o:['Sem retinopatia aparente','Não proliferativa leve','Não proliferativa moderada','Não proliferativa grave','Não proliferativa muito grave','Proliferativa']},
@@ -344,7 +344,7 @@ function phrase(f,v,kind){
   return [s];
 }
 function items(eye,sec,kind){const sel=eye.sel[sec.id];const out=sec.f.filter(f=>sel[f.id]).flatMap(f=>phrase(f,sel[f.id],kind));const o=eye.outro[sec.id].trim();if(o)out.push(o);return out;}
-function cdText(cd){return /^\d/.test(cd)?'relação escavação/disco de '+cd:'escavação '+cd;}
+function cdText(cd){return 'escavação '+cd;}
 function secText(eye,sec){
   const it=items(eye,sec,'t');
   if(sec.id==='disco')return (it.length?it.join('; '):sec.normal)+', '+cdText(eye.cd);
@@ -425,7 +425,7 @@ function secCard(sec){
     sec.f.forEach(f=>{if(f.grp){cur={h:f.grp,c:[]};parts.push(cur);}cur.c.push(chip(sec,f,sel));});
     chips=parts.map(p=>`<p class="grp">${esc(p.h)}</p><div class="chips">${p.c.join('')}</div>`).join('');
   }else chips=`<div class="chips">${sec.f.map(f=>chip(sec,f,sel)).join('')}</div>`;
-  const extra=sec.id==='disco'?`<div class="inline"><label class="label" for="cd">Escavação</label><select id="cd" data-x="cd">${opts(CD.map(v=>[v,/^\d/.test(v)?'E/D '+v:cap(v)]),eye.cd)}</select></div>`:'';
+  const extra=sec.id==='disco'?`<div class="inline"><label class="label" for="cd">Escavação</label><select id="cd" data-x="cd">${opts(CD.map(v=>[v,cap(v)]),eye.cd)}</select></div>`:'';
   return `<section class="sec" id="sec-${sec.id}"><div class="sec-h"><h2>${esc(sec.name)}</h2>${pillH(n)}</div>
   ${extra}${chips}${subRows(sec,sel)}
   <input class="outro" data-o="${sec.id}" type="text" placeholder="Outro achado (texto livre)" value="${esc(eye.outro[sec.id])}"></section>`;
