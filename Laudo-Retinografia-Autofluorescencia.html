@@ -212,8 +212,8 @@ const SECTIONS = [
   {id:'opac', l:'Opacidade de meios', g:['leve','moderada, limitando a avaliação','que impossibilita a avaliação'], t:'opacidade de meios {g}'},
   {id:'hv', l:'Hemorragia vítrea', g:['leve','moderada','densa'], t:'hemorragia vítrea {g}'},
   {id:'weiss', l:'Anel de Weiss', t:'anel de Weiss'},
-  {id:'ast', l:'Hialose asteroide', t:'hialose asteroide'},
-  {id:'sil', l:'Óleo de silicone', t:'óleo de silicone na cavidade vítrea'}
+  {id:'deg', l:'Degenerações vítreas', t:'degenerações vítreas', sj:'paren', sub:[['sin','sinérese'],['ast','hialose asteroide'],['sinq','sínquise cintilante']]},
+  {id:'subv', l:'Substituto vítreo', g:['óleo de silicone','gás'], t:'cavidade vítrea preenchida por {g}'}
  ]},
  {id:'disco', name:'Disco óptico', normal:'corado, de bordos nítidos', f:[
   {id:'pal', l:'Palidez', sub:[['dif','difusa'],['temp','temporal'],['set','setorial']], one:true, sj:'word', t:'palidez de disco'},
@@ -308,6 +308,9 @@ function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOff
 function blank(){return {date:today(),ind:'',exam:'faf',conduta:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
 /* Cada achado marcado fica como {g: índice da opção, s: complementos/localizações} */
 function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
+  /* Versão anterior: hialose asteroide e óleo de silicone viraram degenerações vítreas e substituto vítreo */
+  const m=eye.sel&&eye.sel.meios;
+  if(m){if(m.ast&&!m.deg)m.deg={g:0,s:['ast']};if(m.sil&&!m.subv)m.subv={g:0,s:[]};}
   SECTIONS.forEach(sec=>{const src=(eye.sel&&eye.sel[sec.id])||{};
     sec.f.forEach(f=>{const v=src[f.id];if(!v||typeof v!=='object')return;
       const ok=[...(f.sub||[]).map(x=>x[0]),...(f.qo||[])];
@@ -337,7 +340,7 @@ function phrase(f,v,kind){
   if(f.q){const a=f.qo.filter(x=>v.s.includes(x));s=s.replace('{q}',a.length?f.q+andJoin(a):'');}
   if(f.sub){const a=f.sub.filter(x=>v.s.includes(x[0])).map(x=>x[1]);
     if(f.sj==='full')return a.length?a:[s];
-    if(a.length)s+=f.sj==='word'?' '+andJoin(a):', '+andJoin(a);}
+    if(a.length)s+=f.sj==='word'?' '+andJoin(a):f.sj==='paren'?' ('+andJoin(a)+')':', '+andJoin(a);}
   return [s];
 }
 function items(eye,sec,kind){const sel=eye.sel[sec.id];const out=sec.f.filter(f=>sel[f.id]).flatMap(f=>phrase(f,sel[f.id],kind));const o=eye.outro[sec.id].trim();if(o)out.push(o);return out;}
