@@ -346,6 +346,8 @@ function secText(eye,sec){
   const it=items(eye,sec,'t');
   if(sec.id==='disco')return (it.length?it.join('; '):sec.normal)+', '+cdText(eye.cd);
   if(sec.id==='retina'&&it.length&&!eye.sel.retina.dr)return 'aplicada; '+it.join('; ');
+  /* Meios só deixam de ser transparentes com opacidade ou hemorragia vítrea; anel de Weiss e afins entram junto */
+  if(sec.id==='meios'&&it.length&&!eye.sel.meios.opac&&!eye.sel.meios.hv)return sec.normal+'; '+it.join('; ');
   return it.length?it.join('; '):sec.normal;
 }
 /* Opacidade que impossibilita a avaliação: o olho não pôde ser analisado, os demais achados são omitidos */
