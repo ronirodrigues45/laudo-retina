@@ -111,6 +111,10 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
 /* Laudo como folha: sempre fundo branco, Arial 12 justificado (igual ao que é copiado e impresso) */
 #out{margin:0;padding:18px 18px 22px;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:12pt;line-height:1.4;text-align:justify;hyphens:none;overflow:auto;flex:1;min-width:0;overflow-wrap:break-word;border-radius:0 0 0 0}
 #out p{margin:0}
+#out:focus{outline:none;box-shadow:inset 0 0 0 2px var(--accent)}
+.mode{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted)}
+.mode.on{background:var(--accent-soft);color:var(--accent)}
+.mode .btn{padding:4px 9px;font-size:.8rem}
 #out .rt{text-align:center;font-weight:bold}
 #out .sig{text-align:center}
 .foot{padding:12px 14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
@@ -188,7 +192,8 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
     <aside class="preview" aria-label="Laudo gerado">
       <div class="prev-h"><span class="label">Laudo</span>
         <div class="actions"><button class="btn" id="printBtn">Imprimir</button><button class="btn" id="copyPlain">Copiar texto simples</button><button class="copy" id="copyTop">Copiar laudo</button></div></div>
-      <div id="out" tabindex="0" lang="pt-BR"></div>
+      <div class="mode" id="mode"><span id="modeTxt"></span><button class="btn" type="button" id="modeBack" hidden>Voltar ao formulário</button></div>
+      <div id="out" contenteditable="true" spellcheck="true" lang="pt-BR" role="textbox" aria-multiline="true" aria-label="Laudo (editável)"></div>
       <div class="foot">
         <div class="field"><label class="label" for="conduta">Conduta / observações</label><textarea id="conduta" placeholder="Ex.: Sugere-se complementação com tomografia de coerência óptica."></textarea></div>
         <div class="field"><label class="label" for="ass">Assinatura (fica salva neste navegador)</label><input type="text" id="ass" placeholder="Dr. Nome Sobrenome · CRM-BA 00000"></div>
@@ -305,7 +310,7 @@ const visSecs=()=>SECTIONS.filter(s=>!s.faf||fafOn());
 const KEY='retinografia-faf-v2', KEYS='retinografia-faf-ass';
 function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});return {sel:s,outro:o,cd:'fisiológica',cls:{icdr:'',mw:'',bk:''}};}
 function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);}
-function blank(){return {date:today(),ind:'',exam:'faf',conduta:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
+function blank(){return {txt:null,date:today(),ind:'',exam:'faf',conduta:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
 /* Cada achado marcado fica como {g: índice da opção, s: complementos/localizações} */
 function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
   /* Versão anterior: hialose asteroide e óleo de silicone viraram degenerações vítreas e substituto vítreo */
@@ -321,7 +326,7 @@ function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
   if(eye.cls)Object.keys(CLS).forEach(k=>{if(CLS[k].o.includes(eye.cls[k]))b.cls[k]=eye.cls[k];});
   return b;}
 let S=blank();
-try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes){S=Object.assign(blank(),p);S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';if(!['faf','rt'].includes(S.exam))S.exam='faf';}}}catch(e){S=blank();}
+try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes){S=Object.assign(blank(),p);if(typeof S.txt!=='string')S.txt=null;S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';if(!['faf','rt'].includes(S.exam))S.exam='faf';}}}catch(e){S=blank();}
 /* A assinatura é reaproveitada dos outros laudos do mesmo endereço */
 let ASS='';try{ASS=localStorage.getItem(KEYS)||localStorage.getItem('mapeamento-retina-ass')||localStorage.getItem('usg-ocular-ass')||'';}catch(e){}
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}},300);}
@@ -441,8 +446,7 @@ function renderSections(){
 function refreshPill(id){const el=document.querySelector('#sec-'+id+' .pill');if(!el)return;const n=items(S.eyes[S.eye],SECTIONS.find(x=>x.id===id),'t').length;el.className='pill'+(n?' abn':'');el.textContent=n?n+(n>1?' achados':' achado'):'normal';}
 /* Converte as linhas do laudo em HTML com estilo inline (preservado ao colar no Word/Pages) */
 const P='font-family:Arial,Helvetica,sans-serif;font-size:12pt;text-align:justify;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%;';
-function reportHTML(){
-  const lines=report().split('\n');let sig=false;
+function linesHTML(lines){let sig=false;
   return lines.map((l,i)=>{
     if(l==='')return `<p style="${P}">&nbsp;</p>`;
     if(i===0)return `<p class="rt" style="${P}text-align:center;font-weight:bold">${esc(l)}</p>`;
@@ -454,8 +458,10 @@ function reportHTML(){
     return `<p style="${P}">${esc(l)}</p>`;
   }).join('');
 }
+const reportHTML=()=>linesHTML(report().split('\n'));
+const fmtHTML=t=>linesHTML(t.split('\n'));
 function update(){
-  $('out').innerHTML=reportHTML();
+  renderOut();
   ['OD','OE'].forEach(e=>{$('c'+e).textContent=abnormal(S.eyes[e]).length;});
   $('mstat').textContent='OD '+abnormal(S.eyes.OD).length+' · OE '+abnormal(S.eyes.OE).length+' achados';
   save();
@@ -498,10 +504,37 @@ function bindTech(){TECH.forEach(([id,k])=>{$(id).value=S[k];});$('ass').value=A
 TECH.forEach(([id,k])=>{const el=$(id);el.addEventListener(el.tagName==='SELECT'||el.type==='date'?'change':'input',()=>{S[k]=el.value;if(k==='exam')renderSections();update();});});
 $('ass').addEventListener('input',e=>{ASS=e.target.value;try{localStorage.setItem(KEYS,ASS);}catch(x){}update();});
 
+/* Laudo editável: segue o formulário até a primeira edição; depois vale o texto editado (S.txt) */
+const MODE_TXT={auto:'Gerado pelo formulário. Toque no texto para editar.',manual:'Editado à mão: o formulário não altera mais o texto.'};
+function renderOut(){
+  const o=$('out');
+  if(S.txt===null)o.innerHTML=reportHTML();else if(document.activeElement!==o)o.innerHTML=fmtHTML(S.txt);
+  $('modeTxt').textContent=MODE_TXT[S.txt===null?'auto':'manual'];
+  $('mode').classList.toggle('on',S.txt!==null);$('modeBack').hidden=S.txt===null;
+}
+/* Texto do quadro: uma linha por parágrafo */
+function sheetText(){const out=[];
+  $('out').childNodes.forEach(n=>{const t=(n.nodeType===3?n.textContent:(n.innerText||n.textContent||'')).replace(/\u00a0/g,' ');t.split('\n').forEach(x=>out.push(x.trimEnd()));});
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();}
+let editT;
+$('out').addEventListener('input',()=>{clearTimeout(editT);editT=setTimeout(()=>{S.txt=sheetText();renderOut();save();},300);});
+let backArm=null;
+$('modeBack').addEventListener('click',ev=>{const b=ev.currentTarget;
+  if(!backArm){b.textContent='Descartar as edições?';b.classList.add('warn');backArm=setTimeout(()=>{backArm=null;b.textContent='Voltar ao formulário';b.classList.remove('warn');},3500);return;}
+  clearTimeout(backArm);backArm=null;b.textContent='Voltar ao formulário';b.classList.remove('warn');
+  S.txt=null;update();toast('Laudo de volta ao formulário');});
+/* O que está no quadro, inclusive edições ainda não salvas */
+function current(){
+  clearTimeout(editT);
+  if(S.txt!==null||document.activeElement===$('out')){const t=sheetText();if(S.txt!==null||t!==sheetFromReport()){S.txt=t;save();renderOut();}}
+  return S.txt===null?{txt:report(),html:reportHTML()}:{txt:S.txt,html:fmtHTML(S.txt)};
+}
+function sheetFromReport(){return report().replace(/\n{3,}/g,'\n\n').trim();}
+
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,1800);}
 /* Copia com formatação (HTML) e texto simples; se o navegador bloquear, tenta a cópia da seleção e, por fim, só seleciona */
 function copy(){
-  const txt=report(),html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}body,p,b{font-family:Arial,Helvetica,sans-serif;font-size:12pt}</style></head><body style="${P}">${reportHTML()}</body></html>`;
+  const c=current(),txt=c.txt,html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}body,p,b{font-family:Arial,Helvetica,sans-serif;font-size:12pt}</style></head><body style="${P}">${c.html}</body></html>`;
   const selectOut=()=>{const r=document.createRange();r.selectNodeContents($('out'));const s=getSelection();s.removeAllRanges();s.addRange(r);return s;};
   const legacy=()=>{const s=selectOut();let ok=false;try{ok=document.execCommand('copy');}catch(e){}
     if(ok){s.removeAllRanges();toast('Laudo copiado');}else toast('Texto selecionado, use Copiar do sistema');};
@@ -515,7 +548,7 @@ function copy(){
 }
 $('copyTop').addEventListener('click',copy);$('copyBot').addEventListener('click',copy);
 /* Texto sem formatação: o app de destino aplica a própria fonte (útil se o Pages alterar o tamanho) */
-$('copyPlain').addEventListener('click',()=>{const txt=report();
+$('copyPlain').addEventListener('click',()=>{const txt=current().txt;
   const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,txt.length);let ok=false;try{ok=document.execCommand('copy');}catch(e){}ta.remove();toast(ok?'Texto simples copiado':'Não foi possível copiar');};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>toast('Texto simples copiado'),fb);else fb();});
 $('seeBot').addEventListener('click',()=>document.querySelector('.preview').scrollIntoView({behavior:'smooth',block:'start'}));
