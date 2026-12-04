@@ -216,6 +216,7 @@ const SECTIONS = [
   {id:'ag', l:'Atrofia geográfica', t:'atrofia geográfica'},
   {id:'disc', l:'Cicatriz disciforme', t:'cicatriz disciforme'},
   {id:'bf', l:'Brilho foveal reduzido', t:'brilho foveal reduzido'},
+  {id:'nv', l:'Neovasos', t:'neovasos maculares'},
   {id:'mer', l:'MER', t:'membrana epirretiniana'},
   {id:'bm', l:'Buraco macular', t:'buraco macular'}
  ]},
@@ -225,7 +226,6 @@ const SECTIONS = [
   {id:'tort', l:'Tortuosidade vascular', t:'tortuosidade vascular'},
   {id:'ensal', l:'Ensalsichamento venoso', t:'ensalsichamento venoso'},
   {id:'irma', l:'IRMA', t:'anormalidades microvasculares intrarretinianas (IRMA)'},
-  {id:'nve', l:'Neovasos de retina', t:'neovasos de retina'},
   {id:'emb', l:'Embainhamento', t:'embainhamento vascular'},
   {id:'ov', l:'Oclusão venosa', t:'oclusão venosa {g}', g:['central','de ramo temporal superior','de ramo temporal inferior','hemirretiniana superior','hemirretiniana inferior']},
   {id:'oa', l:'Oclusão arterial', t:'oclusão arterial {g}', g:['central','de ramo temporal superior','de ramo temporal inferior','ciliorretiniana']},
@@ -236,6 +236,7 @@ const SECTIONS = [
   {id:'ma', l:'Microaneurismas', t:'microaneurismas'},
   {id:'hem', l:'Hemorragia', t:'hemorragias retinianas', sj:'full', sub:[['pb','ponto-borrão','hemorragias intrarretinianas em ponto-borrão'],['cv','chama de vela','hemorragias em chama de vela'],['sr','sub-retiniana','hemorragia sub-retiniana'],['pr','pré-retiniana','hemorragia pré-retiniana']]},
   {id:'alg', l:'Manchas algodonosas', t:'manchas algodonosas'},
+  {id:'nve', l:'Neovasos', t:'neovasos de retina'},
   {id:'drusas', l:'Drusas', t:'drusas', sj:'word', sub:[['duras','duras'],['moles','moles'],['conf','confluentes']]},
   {id:'pfc', l:'Fotocoagulação prévia', t:'cicatrizes de fotocoagulação {g}', g:['panretiniana','setorial','focal/grid macular']},
   {id:'nevo', l:'Nevo de coroide', t:'nevo de coroide plano'},
@@ -272,6 +273,7 @@ function blank(){return {txt:null,date:today(),ind:'',conduta:'',eye:'OD',eyes:{
 let S=blank();
 /* Normaliza laudos salvos por versões anteriores: descarta achados extintos e opções que não existem mais */
 function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
+  if(eye.sel&&eye.sel.vasos&&eye.sel.vasos.nve!==undefined){eye.sel.retina=eye.sel.retina||{};if(eye.sel.retina.nve===undefined)eye.sel.retina.nve=true;}
   SECTIONS.forEach(sec=>{const src=(eye.sel&&eye.sel[sec.id])||{};
     if(sec.id==='disco'){if(src.pal===undefined&&(src.palt!==undefined||src.pald!==undefined))src.pal=true;
       if(src.notch!==undefined&&!Array.isArray(src.notch))src.notch=src.notch==='polo inferior'?['inferior']:src.notch==='polo superior'||src.notch===true?['superior']:[];}
