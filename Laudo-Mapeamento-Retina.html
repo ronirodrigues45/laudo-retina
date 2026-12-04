@@ -118,6 +118,10 @@ h1{font-family:var(--f-label);font-weight:600;font-size:1.5rem;letter-spacing:.0
 .mode{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);font-size:.82rem;color:var(--muted)}
 .mode.on{background:var(--accent-soft);color:var(--accent)}
 .mode .btn{padding:4px 9px;font-size:.8rem}
+.mode.on{font-weight:600}
+@keyframes flash{0%,100%{background:var(--accent-soft)}50%{background:var(--accent);color:#fff}}
+.mode.flash{animation:flash .5s 2}
+.toast{max-width:calc(100vw - 32px);text-align:center}
 /* Desliga o ajuste automático de fonte do iOS (ampliava o texto copiado) e evita zoom ao focar campos */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (pointer:coarse){input,select,textarea,.outro,.chip select,.les select,.field input,.field textarea{font-size:16px!important}}
@@ -256,9 +260,13 @@ const CLS = {
  mw:{l:'Retinopatia hipertensiva (Mitchell-Wong)', o:['Ausente','Leve','Moderada','Maligna']}
 };
 const CD = ['fisiológica','aumentada'];
+/* Texto da classificação no laudo; ETDRS aceita o complemento "status pós-laser" */
+function clsVal(eye,k){const v=eye.cls[k]||'';if(k!=='icdr'||!eye.posLaser)return v.toLowerCase();return v?v.toLowerCase()+', status pós-laser':'status pós-laser';}
+function clsImpr(eye,k){const v=eye.cls[k]||'',pl=k==='icdr'&&eye.posLaser;const nor=/^(Ausente|Sem retinopatia)/.test(v);
+  if((!v||nor)&&!pl)return '';const base=CLS[k].l.replace(/ \(.*\)/,'').toLowerCase();return base+(v&&!nor?' '+v.toLowerCase():'')+(pl?', status pós-laser':'');}
 
 const KEY='mapeamento-retina-v1', KEYS='mapeamento-retina-ass';
-function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});o.peri='';return {sel:s,outro:o,cd:'fisiológica',les:[],cls:{icdr:'',mw:''}};}
+function blankEye(){const s={},o={};SECTIONS.forEach(x=>{s[x.id]={};o[x.id]='';});o.peri='';return {sel:s,outro:o,cd:'fisiológica',les:[],cls:{icdr:'',mw:''},posLaser:false};}
 function today(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);}
 function blank(){return {txt:null,date:today(),ind:'',conduta:'',eye:'OD',eyes:{OD:blankEye(),OE:blankEye()}};}
 let S=blank();
@@ -277,6 +285,7 @@ function fixEye(eye){const b=blankEye();if(!eye||typeof eye!=='object')return b;
   if(CD.includes(eye.cd))b.cd=eye.cd;
   if(Array.isArray(eye.les))b.les=eye.les.filter(l=>l&&LES.some(x=>x[0]===l.tipo));
   if(eye.cls)Object.keys(CLS).forEach(k=>{let v=eye.cls[k];if(typeof v==='string')v=v.replace(/^RD não p/,'Não p').replace(/^RD p/,'P');if(v===''||CLS[k].o.includes(v))b.cls[k]=v;});
+  b.posLaser=eye.posLaser===true;
   return b;}
 try{const r=localStorage.getItem(KEY);if(r){const p=JSON.parse(r);if(p&&p.eyes&&p.eyes.OD){S=Object.assign(blank(),p);if(typeof S.txt!=='string')S.txt=null;S.eyes={OD:fixEye(p.eyes.OD),OE:fixEye(p.eyes.OE)};if(!['OD','OE'].includes(S.eye))S.eye='OD';}}}catch(e){S=blank();}
 let ASS='';try{ASS=localStorage.getItem(KEYS)||'';}catch(e){}
@@ -299,9 +308,11 @@ function secText(eye,sec){
   /* Meios: achados que não comprometem a transparência (anel de Weiss, Shafer, degenerações) mantêm "meios transparentes" */
   if(sec.id==='meios'&&it.length){const sel=eye.sel.meios;const opaca=sec.f.some(f=>!f.keep&&sel[f.id]!==undefined);
     return opaca?it.join('; '):'transparentes; '+it.join('; ');}
-  if(sec.id==='retina'){if(!it.length)return sec.normal;return eye.sel.retina.dr!==undefined?it.join('; '):sec.normal+'; '+it.join('; ');}
+  if(sec.id==='retina'){if(!it.length)return sec.normal;return descolada(eye)?it.join('; '):sec.normal+'; '+it.join('; ');}
   return it.length?it.join('; '):sec.normal;
 }
+/* Retina descolada: DR ou status macular marcados, ou descolamento citado no texto livre */
+function descolada(eye){const r=eye.sel.retina;return r.dr!==undefined||r.mst!==undefined||/descolamento de retina|retina descolada|m[áa]cula descolada|macula-off/i.test(eye.outro.retina);}
 function periText(eye){const a=eye.les.map(lesText);const o=eye.outro.peri.trim();if(o)a.push(o);return a.length?a.join('; '):'sem roturas ou degenerações predisponentes';}
 /* Opacidade de meios impraticável: o olho não pôde ser examinado, demais achados são omitidos */
 const IMPR='opacidade de meios que torna o exame impraticável';
@@ -310,7 +321,7 @@ function abnormal(eye){
   if(impr(eye))return [IMPR];
   const a=[];SECTIONS.forEach(s=>{a.push(...items(eye,s));if(s.id==='disco'&&eye.cd==='aumentada')a.push('escavação aumentada');});
   a.push(...eye.les.map(lesText));if(eye.outro.peri.trim())a.push(eye.outro.peri.trim());
-  Object.keys(CLS).forEach(k=>{const v=eye.cls[k];if(v&&!/^(Ausente|Sem retinopatia)/.test(v))a.push(CLS[k].l.replace(/ \(.*\)/,'').toLowerCase()+' '+v.toLowerCase());});
+  Object.keys(CLS).forEach(k=>{const t=clsImpr(eye,k);if(t)a.push(t);});
   return a;
 }
 function fmtDate(d){if(!d)return '';const [y,m,dd]=d.split('-');return dd+'/'+m+'/'+y;}
@@ -322,7 +333,7 @@ function report(){
     if(impr(eye)){L.push('- '+cap(IMPR)+'.');return;}
     SECTIONS.forEach(s=>L.push('- '+s.name+': '+secText(eye,s)+'.'));
     L.push('- Periferia: '+periText(eye)+'.');
-    Object.keys(CLS).forEach(k=>{if(eye.cls[k])L.push('- '+CLS[k].l+': '+eye.cls[k].toLowerCase()+'.');});
+    Object.keys(CLS).forEach(k=>{const v=clsVal(eye,k);if(v)L.push('- '+CLS[k].l+': '+v+'.');});
   });
   L.push('','IMPRESSÃO DIAGNÓSTICA');
   ['OD','OE'].forEach(e=>{const a=abnormal(S.eyes[e]);L.push(e+': '+(a.length?cap(a.join('; ')):'Exame dentro dos limites da normalidade')+'.');});
@@ -358,7 +369,7 @@ function periCard(){
     <span${+l.de===0?' hidden':''}>a</span><select aria-label="Hora final" data-l="${i}" data-k="ate"${+l.de===0?' hidden':''}>${opts(hours2,l.ate)}</select>
     <select aria-label="Tratamento" data-l="${i}" data-k="trat">${opts(TRAT,l.trat)}</select>
     <button class="x" data-rm="${i}" aria-label="Remover lesão">×</button></div>`).join(''):'<p class="empty">Nenhuma lesão periférica. Sem lesões, o laudo descreve periferia sem roturas ou degenerações predisponentes.</p>';
-  const cls=Object.keys(CLS).map(k=>`<div class="field"><label class="label" for="cl-${k}">${esc(CLS[k].l)}</label><select id="cl-${k}" data-c="${k}"><option value="">não descrever</option>${opts(CLS[k].o,eye.cls[k])}</select></div>`).join('');
+  const cls=Object.keys(CLS).map(k=>`<div class="field"><label class="label" for="cl-${k}">${esc(CLS[k].l)}</label><select id="cl-${k}" data-c="${k}"><option value="">não descrever</option>${opts(CLS[k].o,eye.cls[k])}</select>${k==='icdr'?`<label class="check"><input type="checkbox" data-pl${eye.posLaser?' checked':''}> Status pós-laser</label>`:''}</div>`).join('');
   return `<section class="sec" id="sec-peri"><div class="sec-h"><h2>Periferia</h2><span class="pill${n?' abn':''}">${n?n+(n>1?' achados':' achado'):'normal'}</span></div>
    <div class="peri"><div class="dial" id="dial">${dial(eye)}</div>
    <div class="les-list"><div id="leslist" class="les-list">${list}</div>
@@ -412,6 +423,10 @@ function linesHTML(lines){let sig=false;
 }
 const reportHTML=()=>linesHTML(report().split('\n'));
 const fmtHTML=t=>linesHTML(t.split('\n'));
+/* Em modo editado à mão o formulário não altera o texto: avisa ao marcar achados */
+let warnT=0;function warnManual(){if(S.txt===null)return;const n=Date.now();if(n-warnT<4000)return;warnT=n;
+  toast('Laudo editado à mão: o achado não entra no texto. Toque em "Voltar ao formulário".',4000);
+  const m=$('mode');m.classList.remove('flash');void m.offsetWidth;m.classList.add('flash');}
 function update(){
   renderOut();
   ['OD','OE'].forEach(e=>{$('c'+e).textContent=abnormal(S.eyes[e]).length;});
@@ -424,24 +439,26 @@ function setEye(e){S.eye=e;$('app').dataset.eye=e;document.querySelectorAll('.se
 /* ---------- eventos ---------- */
 const secs=$('sections');
 secs.addEventListener('click',ev=>{
-  const b=ev.target.closest('button');if(!b)return;const eye=S.eyes[S.eye];
+  const b=ev.target.closest('button');if(!b)return;warnManual();const eye=S.eyes[S.eye];
   if(b.dataset.sf){const ss=eye.sel[b.dataset.s];if(!Array.isArray(ss[b.dataset.sf]))ss[b.dataset.sf]=[];const a=ss[b.dataset.sf],i=a.indexOf(b.dataset.sk);const fdef=SECTIONS.find(x=>x.id===b.dataset.s).f.find(x=>x.id===b.dataset.sf);if(i>=0)a.splice(i,1);else{if(fdef&&fdef.one)a.length=0;a.push(b.dataset.sk);}
     refreshCard(b.dataset.s);update();const nb=document.querySelector(`#sec-${b.dataset.s} button[data-sf="${b.dataset.sf}"][data-sk="${b.dataset.sk}"]`);if(nb)nb.focus();return;}
-  if(b.dataset.f){const was=impr(eye);const sel=eye.sel[b.dataset.s];const fd=SECTIONS.find(x=>x.id===b.dataset.s).f.find(x=>x.id===b.dataset.f);if(sel[b.dataset.f]!==undefined)delete sel[b.dataset.f];else sel[b.dataset.f]=fd&&fd.sub?[]:true;if(was!==impr(eye))renderSections();else refreshCard(b.dataset.s);update();
+  if(b.dataset.f){const was=impr(eye);const sel=eye.sel[b.dataset.s];const fd=SECTIONS.find(x=>x.id===b.dataset.s).f.find(x=>x.id===b.dataset.f);if(sel[b.dataset.f]!==undefined)delete sel[b.dataset.f];else sel[b.dataset.f]=fd&&fd.sub?[]:true;
+    if(b.dataset.s==='retina'){if(b.dataset.f==='mst'&&sel.mst!==undefined&&sel.dr===undefined)sel.dr=true;if(b.dataset.f==='dr'&&sel.dr===undefined)delete sel.mst;}if(was!==impr(eye))renderSections();else refreshCard(b.dataset.s);update();
     const nb=document.querySelector(`#sec-${b.dataset.s} button[data-f="${b.dataset.f}"]`);if(nb)nb.focus();return;}
   if(b.id==='addLes'){const last=eye.les[eye.les.length-1];eye.les.push({tipo:'lattice',de:last?last.de:'12',ate:last?last.ate:'12',trat:''});renderSections();update();return;}
   if(b.dataset.rm!==undefined){eye.les.splice(+b.dataset.rm,1);renderSections();update();}
 });
 secs.addEventListener('change',ev=>{
-  const t=ev.target,eye=S.eyes[S.eye];
+  const t=ev.target,eye=S.eyes[S.eye];warnManual();
   if(t.dataset.g){const was=impr(eye);eye.sel[t.dataset.s][t.dataset.g]=t.value;if(was!==impr(eye))renderSections();update();}
+  else if(t.dataset.pl!==undefined){eye.posLaser=t.checked;update();}
   else if(t.dataset.x){eye[t.dataset.x]=t.value;update();}
   else if(t.dataset.c){eye.cls[t.dataset.c]=t.value;update();}
   else if(t.dataset.l!==undefined){const l=eye.les[+t.dataset.l];l[t.dataset.k]=t.value;
     if(t.dataset.k==='de'){if(+t.value!==0&&(+l.ate===0||!l.ate))l.ate=t.value;const row=t.closest('.les');row.querySelectorAll('[data-k="ate"]').forEach(x=>x.hidden=+t.value===0);row.querySelector('span:nth-of-type(2)').hidden=+t.value===0;}
     refreshPeri();update();}
 });
-secs.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.o!==undefined){S.eyes[S.eye].outro[t.dataset.o]=t.value;if(t.dataset.o==='peri')refreshPeri();else refreshPill(t.dataset.o);update();}});
+secs.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.o!==undefined){warnManual();S.eyes[S.eye].outro[t.dataset.o]=t.value;if(t.dataset.o==='peri')refreshPeri();else refreshPill(t.dataset.o);update();}});
 
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>setEye(b.dataset.e)));
 $('copyEye').addEventListener('click',()=>{const o=other(S.eye);S.eyes[o]=JSON.parse(JSON.stringify(S.eyes[S.eye]));update();toast('Achados de '+S.eye+' copiados para '+o);});
@@ -484,7 +501,7 @@ function current(){
 }
 function sheetFromReport(){return report().replace(/\n{3,}/g,'\n\n').trim();}
 
-let tt;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,1800);}
+let tt;function toast(m,ms){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms||1800);}
 /* Copia com formatação (HTML) e texto simples; se o navegador bloquear, tenta a cópia da seleção e, por fim, só seleciona */
 function copy(){
   const c=current(),txt=c.txt,html=`<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}body,p,b{font-family:Arial,Helvetica,sans-serif;font-size:12pt}</style></head><body style="${P}">${c.html}</body></html>`;
